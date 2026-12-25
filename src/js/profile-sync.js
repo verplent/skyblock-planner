@@ -66,6 +66,7 @@ const profileSync = (() => {
       profiles: player.profiles,
       hidden: !items.inventory,
       museum: player.museum, // Ids of the donated items and sets, or null when there is a museumError.
+      museumOut: player.museumOut,
       museumError: player.museumError,
       donated: [...new Set(everything.filter(({ donated }) => donated).map(playerInspector.stockId))], // Items that were in the museum.
       stock,

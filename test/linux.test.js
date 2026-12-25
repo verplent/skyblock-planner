@@ -10,7 +10,7 @@ const path = require('node:path');
 const { after, before, test } = require('node:test');
 const { setTimeout: wait } = require('node:timers/promises');
 const { describe: describeFile, makeUpdate } = require('../scripts/make-update.js');
-const { startServer } = require('./players-server.js');
+const { KEY, startServer } = require('./players-server.js');
 
 const EXE = path.resolve(process.env.PLANNER_EXE || path.join(__dirname, '..', 'src-tauri', 'target', 'release', 'SkyBlock Planner'));
 const NOTHING = 'http://127.0.0.1:9/'; // Nothing is there: test this version, not a published one.
@@ -151,6 +151,24 @@ test('a player and their networth load', async (t) => {
   await app.text('.player-head h2', 'Tester');
   const networth = await app.until(() => [...document.querySelectorAll('.player-tiles .panel')].find((tile) => tile.textContent.includes('Networth'))?.title);
   assert.ok(Number(networth.replace(/\D/g, '')) > 1_556_000_000, networth);
+  await app.close();
+});
+
+test('the museum counts everything that was donated, also what is taken out', async (t) => {
+  const server = await startServer();
+  t.after(server.close);
+  const app = await launch(t, path.join(work, 'museum'), { PLANNER_PLAYERS_URL: server.url, PLANNER_PLAYER_SERVER: '', PLANNER_PROXY_WAIT: '50' });
+  await app.click('[data-skill="museum"]');
+  await app.run(() => { profileSync.sync({ who: 'Tester' }); });
+  await app.text('.museum-facts', 'at least');
+  await app.click('.museum-player button', 'Add API key');
+  const xp = await app.run(() => Object.entries(GUIDES_DB.items).filter(([id]) => ['PUMPKIN_DICER', 'PUMPKIN_DICER_2'].includes(id)).reduce((sum, [, item]) => sum + item.museum_data.donation_xp, 0));
+  server.is.museum = { PUMPKIN_DICER_2: { donated_time: 1, borrowing: true } };
+  await app.run((key) => { document.querySelector('.player-key input').value = key; }, KEY);
+  await app.click('.player-key button', 'Save key');
+  await app.text('.museum-source', '1 of them is taken out right now and still counts');
+  assert.ok(xp > 0);
+  await app.text('.museum-facts strong', `${xp} / 3,698`);
   await app.close();
 });
 

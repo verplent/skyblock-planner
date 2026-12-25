@@ -250,6 +250,7 @@ footer{margin-top:auto!important;padding:12px 0 0;border:0}footer summary{cursor
 .museum-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0 10px}.museum-facts strong{font-size:22px;letter-spacing:-.3px;font-variant-numeric:tabular-nums}
 .museum-player-line{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.museum-player-line>div{flex:1;min-width:200px}.museum-source{margin:8px 0 0}.museum-player .player-key{margin:14px 0 0;background:var(--surface-2)}
 .museum-next{margin:0 0 4px}.museum-next{color:var(--text)}
+.museum-partial .museum-facts strong,.museum-partial .museum-count{color:var(--muted,#aaa)}.museum-partial .museum-facts strong{font-size:18px}.museum-partial .museum-next{color:#ffcf70}
 .museum-game{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 12px}.museum-game label{display:flex;align-items:center;gap:10px}.museum-game input{width:110px;padding:8px 12px;border:1px solid #ffffff1f;border-radius:10px;background:#0006;color:inherit;font:inherit}
 .museum-shown-line{display:flex;align-items:center;gap:10px;margin:0 0 8px}.museum-shown{margin:0 auto 0 0}
 .museum-milestones{list-style:none;margin:8px 0 0;padding:0}.museum-milestones li{display:grid;grid-template-columns:32px 1fr auto;gap:10px;padding:5px 0}.museum-milestones .museum-done strong{color:#79eb95}

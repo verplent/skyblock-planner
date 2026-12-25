@@ -438,7 +438,8 @@ async function loadPlayer(name, profileId, refresh) {
     profile: { id: profile.profile_id, name: profile.cute_name, members: Object.keys(profile.members).length },
     bank,
     networth,
-    museum: museum?.items ? Object.keys(museum.items) : null, // The ids of the donated items and sets.
+    museum: museum?.items ? Object.keys(museum.items) : null, // The ids of the donated items and sets, also of those taken out again.
+    museumOut: Object.values(museum?.items || {}).filter(({ borrowing }) => borrowing).length, // How many are taken out right now.
     museumError, // Why there is none.
     items,
     pets,

@@ -69,12 +69,14 @@
   let synced = new Set(); // The museum's ids from the saved player's profile.
   // Taking an item out keeps it registered, but Hypixel may not list it any more. The item itself carries a mark then.
   let marked = new Set();
+  let unknown = 0; // Donations that are not in the item list, so their XP is missing here.
   let unsure = new Set(); // The mark survives an upgrade, so on these it may be from an earlier tier.
   const tiersBelow = ({ lower }) => lower.flatMap((donation) => [donation, ...tiersBelow(donation)]);
   function readSynced() {
     const player = profileSync.current();
     const museumId = (id) => (donations.has(id) ? id : byItem.get(id) || alias[id] || id);
     synced = new Set((player?.museum || []).map(museumId));
+    unknown = [...synced].filter((id) => !donations.has(id)).length;
     marked = new Set();
     unsure = new Set();
     for (const id of (player?.donated || []).map(museumId)) {
@@ -133,9 +135,15 @@
     return root;
   }
 
-  // The total the game shows. Hypixel doesn't always list every donation, so the ticks can add up to less.
+  // The total the game shows. Without a key, or with ticks missing, the ticks can add up to less.
   const allXp = xpOf(inOrder);
   const gameXp = () => (Number.isInteger(state.museumXp) && state.museumXp > 0 && state.museumXp <= allXp ? state.museumXp : null);
+
+  // Without the museum from Hypixel only the items the player carries are known, which is far less than what they donated.
+  const isPartial = () => {
+    const player = profileSync.current();
+    return Boolean(player) && !player.museum && !gameXp();
+  };
 
   function gameField(change) {
     const root = el('div', 'museum-game');
@@ -202,13 +210,18 @@
       const now = Math.max(gameXp() || 0, ticks);
       field.refresh(ticks);
       const reached = Math.min(MILESTONES, Math.floor(now / PER_MILESTONE));
-      count.textContent = `${fmt(done.length)} / ${fmt(inOrder.length)} ${now > ticks ? 'ticked' : 'donated'}`;
+      const partial = isPartial();
+      const least = partial ? 'at least ' : '';
+      root.classList.toggle('museum-partial', partial);
+      count.textContent = `${fmt(done.length)} / ${fmt(inOrder.length)} ${partial ? 'found' : now > ticks ? 'ticked' : 'donated'}`;
       all.show(now, allXp);
-      xp.textContent = `${fmt(now)} / ${fmt(allXp)}`;
-      level.textContent = `${(now / 100).toFixed(2)} / ${(allXp / 100).toFixed(2)}`;
-      milestone.textContent = `${reached} / ${MILESTONES}`;
+      xp.textContent = `${least}${fmt(now)} / ${fmt(allXp)}`;
+      level.textContent = `${least}${(now / 100).toFixed(2)} / ${(allXp / 100).toFixed(2)}`;
+      milestone.textContent = `${least}${reached} / ${MILESTONES}`;
       const left = (reached + 1) * PER_MILESTONE - now;
-      next.textContent = now >= allXp
+      next.textContent = partial
+        ? 'This is not your real museum XP. Your museum is not loaded, so only donated items that you carry are counted. The box above says what is missing.'
+        : now >= allXp
         ? 'Everything is donated.'
         : `${fmt(left)} XP to milestone ${reached + 1}: ${[REWARDS[reached + 1], '+1% Bits, +2% bank interest'].filter(Boolean).join(', ')}.`;
       for (const [number, row] of rows) row.classList.toggle('museum-done', number <= reached);
@@ -238,14 +251,15 @@
     const note = add(root, 'p', 'small museum-source');
     const form = add(root, 'div');
 
-    const explain = ({ museum, museumError, profile }) => {
+    const explain = ({ museum, museumOut, museumError, profile }) => {
       const found = marked.size ? ` ${marked.size} more ${marked.size === 1 ? 'was' : 'were'} found on items you took out again.` : '';
-      if (museum) return `${fmt(synced.size)} donated items and sets are ticked from ${profile.name}’s museum.${found} If one is missing, tick it yourself.${museumError ? ` It could not be updated just now: ${reason(museumError)}` : ''}`;
-      const some = 'Until then, only items that were in your museum and that you have back are ticked. Tick the others yourself.';
-      return `${reason(museumError)} ${some}`;
+      const out = museumOut ? ` ${fmt(museumOut)} of them ${museumOut === 1 ? 'is' : 'are'} taken out right now and still ${museumOut === 1 ? 'counts' : 'count'}.` : '';
+      const strange = unknown ? ` The planner does not know ${fmt(unknown)} of them yet, so their XP is missing.` : '';
+      if (museum) return `${fmt(synced.size)} donated items and sets are ticked from ${profile.name}’s museum.${out}${found}${strange}${museumError ? ` It could not be updated just now: ${reason(museumError)}` : ''}`;
+      return `Your museum is not loaded, so most donations are missing here. ${reason(museumError)} Until then, only donated items that you carry are ticked.`;
     };
     const reason = (code) => ({
-      'no-key': 'Hypixel only shows a museum to apps with an API key. Yours is free.',
+      'no-key': 'Hypixel only shows a museum to apps with an API key. Yours is free: add it here once, and everything you ever donated is counted, also what you took out again.',
       'no-museum': 'Hypixel shows no museum for this profile. In the game, open SkyBlock Menu → Settings → API Settings and turn everything on.',
     }[code || 'no-key'] || playerInspector.explain(code));
 
@@ -258,6 +272,7 @@
       again.disabled = profileSync.busy();
       const open = Boolean(player) && (player.museumError ? ['no-key', 'bad-key'].includes(player.museumError) : !player.museum);
       key.hidden = !open;
+      key.classList.toggle('player-main', !player?.museum); // Without the museum, this is the one thing to do.
       if (!open) form.replaceChildren();
       note.textContent = player ? explain(player) : '';
       note.hidden = !player;

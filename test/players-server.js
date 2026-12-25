@@ -79,9 +79,9 @@ const hiddenProfiles = [{ profile_id: 'secret', cute_name: 'Kiwi', selected: tru
 
 // ---- The server ----
 
-// What a test can change: limited, noPrices, proxyDown and proxyBusy. calls lists what the app asked for.
+// What a test can change: museum (Hypixel's museum items), limited, noPrices, proxyDown and proxyBusy. calls lists what the app asked for.
 async function startServer() {
-  const is = { calls: [], limited: false, noPrices: false, proxyDown: false, proxyBusy: 0 };
+  const is = { calls: [], museum: null, limited: false, noPrices: false, proxyDown: false, proxyBusy: 0 };
   const names = { tester: UUID, friend: FRIEND, newbie: 'c'.repeat(32) };
   const routes = {
     'api.mojang.com': (route) => {
@@ -108,7 +108,7 @@ async function startServer() {
       if (key !== KEY) return 403;
       if (is.limited) return 429;
       if (route.pathname.endsWith('/counts')) return { success: true };
-      if (route.pathname.endsWith('/museum')) return { success: true, members: {} };
+      if (route.pathname.endsWith('/museum')) return { success: true, members: is.museum ? { [UUID]: { value: 1, items: is.museum } } : {} };
       return { success: true, profiles: route.searchParams.get('uuid') === UUID ? profiles : hiddenProfiles };
     },
   };

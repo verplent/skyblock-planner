@@ -163,7 +163,10 @@ test('the museum syncs with the player saved in the settings', async ({}, info) 
   // Without a key only the marked items are known.
   await expect(panel).toContainText('Apple · synced just now');
   await expect(panel).toContainText('only shows a museum to apps with an API key');
-  await expect(count).toHaveText('2 / 647 donated');
+  await expect(panel).toContainText('Your museum is not loaded, so most donations are missing here.');
+  await expect(count).toHaveText('2 / 647 found');
+  await expect(fact(page, 'SkyBlock XP')).toContainText('at least');
+  await expect(page.locator('.museum-next')).toContainText('not your real museum XP');
   await expect(box(page, 'Aspect of the Jerry')).toBeChecked();
   await expect(box(page, 'Mithril Drill SX-R226')).toBeChecked();
   await expect(box(page, 'Mithril Drill SX-R326')).not.toBeChecked();
@@ -176,13 +179,13 @@ test('the museum syncs with the player saved in the settings', async ({}, info) 
   await page.getByText('Ready to donate', { exact: true }).click();
   // A mark can be taken back.
   await box(page, 'Aspect of the Jerry').uncheck();
-  await expect(count).toHaveText('1 / 647 donated');
+  await expect(count).toHaveText('1 / 647 found');
 
   // With a key the museum counts too. What was taken out of it is still registered.
   await panel.getByRole('button', { name: 'Add API key' }).click();
   await panel.getByLabel('Hypixel API key').fill(KEY);
   await panel.getByRole('button', { name: 'Save key' }).click();
-  await expect(panel).toContainText('3 donated items and sets are ticked from Apple’s museum. 2 more were found on items you took out again.');
+  await expect(panel).toContainText('3 donated items and sets are ticked from Apple’s museum. 1 of them is taken out right now and still counts. 2 more were found on items you took out again.');
   await expect(panel.getByRole('button', { name: 'Add API key' })).toBeHidden();
   await expect(panel.locator('.player-key')).toHaveCount(0);
   for (const name of ['Pumpkin Dicer Mk. II', 'Pumpkin Dicer Mk. I', 'Superior Dragon Armor', 'Shadow Fury']) {
@@ -192,6 +195,7 @@ test('the museum syncs with the player saved in the settings', async ({}, info) 
   await expect(box(page, 'Pumpkin Dicer Mk. III')).not.toBeChecked();
   await expect(box(page, 'Mithril Drill SX-R226')).toBeChecked();
   await expect(count).toHaveText('5 / 647 donated');
+  await expect(fact(page, 'SkyBlock XP')).not.toContainText('at least');
   await box(page, 'Aspect of the Jerry').check();
   await expect(count).toHaveText('6 / 647 donated');
 
