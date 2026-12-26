@@ -200,6 +200,19 @@ test('a player and their networth load', async (t) => {
   await app.close();
 });
 
+test('the overview shows what is in the forge', async (t) => {
+  const server = await startServer();
+  t.after(server.close);
+  const app = await launch(t, path.join(work, 'forge'), { PLANNER_PLAYERS_URL: server.url, PLANNER_PLAYER_SERVER: '', PLANNER_PROXY_WAIT: '50' });
+  assert.equal(await app.run(() => document.getElementById('forgePanel').hidden), true);
+  await app.run(() => { profileSync.sync({ who: 'Tester' }); });
+  await app.until(() => document.querySelectorAll('.forge-slot').length === 2);
+  const slots = await app.run(() => [...document.querySelectorAll('.forge-slot')].map((slot) => slot.textContent));
+  assert.match(slots[0], /^Refined DiamondReady to collect$/);
+  assert.match(slots[1], /^Refined Titanium\d+ h.* left · /);
+  await app.close();
+});
+
 test('one click updates the pages, and also the app itself', async (t) => {
   const appimage = EXE.endsWith('.AppImage');
   const NEW = '99.0.0';

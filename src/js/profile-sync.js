@@ -70,9 +70,27 @@ const profileSync = (() => {
       donated: [...new Set(everything.filter(({ donated }) => donated).map(playerInspector.stockId))], // Items that were in the museum.
       stock,
       installed: [...installed],
+      forge: readForge(member),
       live: checklists(player, stock, installed, upgrades),
     };
   }
+
+  // js/forge.js shows it and works out when each item is done.
+  function readForge(member) {
+    const tree = activeTree(member);
+    return {
+      items: member.forge.map((item) => ({ ...item, id: forgedId(item.id) })),
+      tier: playerInspector.hotmTier(member),
+      quickForge: tree?.nodes.quick_forge || tree?.nodes.forge_time || 0, // The old id is still in some profiles.
+    };
+  }
+
+  // Forged pets are legendary, and the forge only gives their type.
+  function forgedId(id) {
+    return [alias[id], id, `${id.replace(/^PET_/, '')};4`].find((name) => library[name]) || id;
+  }
+
+  const activeTree = (member) => member.hotm?.find(({ active }) => active) || member.hotm?.[0];
 
   // Everything the trails and checklists can tick: key -> true, or a level.
   function checklists({ member, pets }, stock, installed, upgrades) {
@@ -100,7 +118,7 @@ const profileSync = (() => {
     }
 
     // Heart of the Mountain, attributes, the Mining level and collections.
-    const tree = member.hotm?.find(({ active }) => active) || member.hotm?.[0];
+    const tree = activeTree(member);
     if (tree) for (const { name, max } of HOTM) {
       const level = tree.nodes[slug(name)] || 0;
       if (rows.some((row) => row.key === name && !row.max)) {
@@ -182,7 +200,8 @@ const profileSync = (() => {
     const { owned: id, need } = line.dataset;
     line.hidden = !id || !now || now.hidden;
     const count = line.hidden ? 0 : now.stock[id] || 0;
-    line.textContent = line.hidden ? '' : `You have ${fmt(Math.floor(count))}`;
+    const forging = line.hidden ? 0 : (now.forge?.items || []).filter((item) => item.id === id).length;
+    line.textContent = line.hidden ? '' : `You have ${fmt(Math.floor(count))}${forging ? ` · ${forging} in the forge` : ''}`;
     line.classList.toggle('enough', Boolean(need) && count >= Number(need));
   }
 

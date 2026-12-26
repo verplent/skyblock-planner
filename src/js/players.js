@@ -509,12 +509,17 @@ const playerInspector = (() => {
     return root;
   }
 
+  // Hypixel sometimes leaves out the XP. Then the tier comes from the perks and powder.
+  function hotmTier({ hotmProgress: progress, trees }) {
+    const { xp, estimate } = progress || { xp: trees?.mining || 0 };
+    return xp > 0 || !estimate ? level(xp, treeSums).level : estimate;
+  }
+
   function miningPanel() {
     const { trees, mining = {} } = shown.member;
     const root = panel('Mining and foraging');
     const progress = shown.member.hotmProgress || { xp: trees.mining || 0 };
     const xp = progress.xp;
-    const hotmTier = xp > 0 || !progress.estimate ? level(xp, treeSums).level : progress.estimate;
     if (xp > 0 || !progress.estimate) {
       root.append(levelRow('Heart of the Mountain', 'DIAMOND_PICKAXE', level(xp, treeSums), xp));
     } else {
@@ -534,7 +539,7 @@ const playerInspector = (() => {
         button.type = 'button';
         button.title = `${Object.keys(tree.nodes).length} perks${tree.active ? ' · the tree in use' : ''}`;
         if (tree.active) button.classList.add('player-main');
-        button.onclick = () => window.hotmImport(tree.nodes, label, { hotm: hotmTier, core: tree.nodes.core_of_the_mountain || 0 });
+        button.onclick = () => window.hotmImport(tree.nodes, label, { hotm: hotmTier(shown.member), core: tree.nodes.core_of_the_mountain || 0 });
       }
     }
     const powder = (name) => {
@@ -801,7 +806,7 @@ const playerInspector = (() => {
   return {
     keyPanel, // For js/museum.js.
     // For js/profile-sync.js.
-    face, stockId, levels, explain: (code) => ERRORS[code] || ERRORS.unknown,
+    face, stockId, levels, hotmTier, explain: (code) => ERRORS[code] || ERRORS.unknown,
     // For js/history.js: the opened player, and how to go back to one.
     get: () => (wanted ? { ...wanted } : null),
     set: (player) => {

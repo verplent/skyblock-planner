@@ -357,6 +357,8 @@ const pinPriority = (() => {
     }
     const forge = forgeTimeLabel(entry.name);
     if (forge) box.append(forge);
+    const inForge = forgeSlots.of(entry.id);
+    if (inForge) box.append(el('div', 'small pin-forge', `In the forge · ${inForge}`));
 
     const actions = box.appendChild(el('div', 'pin-actions'));
     actions.append(btn('Open recipe →', entry.open), btn('Unpin', () => {

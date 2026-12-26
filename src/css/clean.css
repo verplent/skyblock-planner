@@ -357,3 +357,7 @@ button.player-slot{border-color:color-mix(in srgb,currentColor 45%,transparent)}
 .pin-missing{margin:0 0 6px;padding:0;list-style:none;font-size:13px}.pin-missing li{padding:2px 0}.pin-missing li:not(.small)::before{content:'Missing ';color:var(--muted)}
 .pin-taken{color:var(--gold)}
 .item input:disabled,.v7-row input:disabled{cursor:default}
+#forgePanel h2{margin:0}#forgePanel>p{margin-bottom:0}
+.forge-slot{display:flex;align-items:center;gap:12px;width:100%;margin-top:8px;padding:8px 10px;text-align:left}.forge-slot:disabled{opacity:1;cursor:default}.forge-slot>.px9{width:28px;height:28px;flex:none}
+.forge-text{flex:1;min-width:0}.forge-text>:is(strong,.small){display:block}.forge-text .bar{height:5px;margin:6px 0 0}.forge-ready .small{color:var(--tint)}
+.pin-forge{color:var(--tint)}

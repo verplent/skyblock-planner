@@ -352,3 +352,71 @@ test('the Catacombs page lists the level every floor needs', async ({}, info) =>
   expect(errors).toEqual([]);
   await app.close();
 });
+
+test('the forge shows what is in it, how long it takes, and when it is done', async ({}, info) => {
+  const { app, page, errors } = await open(info.outputPath('profile'));
+  const hour = 3_600_000;
+  const now = await page.evaluate(() => Date.now());
+  // The real mayor must not change the times.
+  await page.evaluate(() => { mayorFetch = async () => {}; });
+  await expect.poll(() => page.evaluate(() => mayorBusy)).toBe(false);
+  const elect = (perks) => page.evaluate((perks) => { mayorData = { lastUpdated: Date.now(), mayor: { name: 'Cole', perks: perks.map((name) => ({ name, description: '' })) } }; }, perks);
+  await elect([]);
+  await page.evaluate(() => {
+    window.popups = [];
+    plannerNotifications.show = async (notes) => { window.popups.push(...notes); };
+    state.notifications = { on: true, events: {} };
+    togglePin('Refined Diamond');
+  });
+  const panel = page.locator('#forgePanel');
+  const slot = (name) => panel.locator('.forge-slot', { hasText: name });
+  await expect(panel).toBeHidden();
+
+  const put = (slot, id, start) => ({ type: 'REFINING', id, startTime: start, slot, notified: false });
+  member.skill_tree = { experience: { mining: 12_500 }, nodes: { mining: { mining_speed: 30, quick_forge: 20 } } };
+  member.forge = { forge_processes: { forge_1: {
+    1: put(1, 'REFINED_DIAMOND', now), // 8 hours, and 30% less with Quick Forge 20.
+    2: put(2, 'POWER_CRYSTAL', now - 24 * hour),
+    3: put(3, 'AMMONITE', now),
+    4: put(4, 'SOMETHING_NEW', now),
+  } } };
+  await savePlayer(page);
+  await expect(panel.locator('.forge-slot')).toHaveCount(4);
+  await expect(panel.locator('.forge-slot').first()).toContainText('Power Crystal');
+  await expect(slot('Power Crystal')).toContainText('Ready to collect');
+  await expect(slot('Refined Diamond')).toContainText(/5 h 3\d min left/);
+  await expect(slot('Ammonite')).toContainText('left');
+  await expect(slot('something new')).toContainText('Forge time unknown');
+  await expect(card(page, 'Refined Diamond').locator('.pin-forge')).toContainText(/In the forge · 5 h 3\d min left/);
+  await settings(page);
+  await page.screenshot({ path: info.outputPath('forge.png') });
+
+  // Molten Forge takes another 25% off what was started in its term, also under the next mayor.
+  await elect(['Molten Forge']);
+  await page.evaluate(() => render());
+  await expect(slot('Refined Diamond')).toContainText(/4 h 1\d min left/);
+  await elect([]);
+  await page.evaluate(() => render());
+  await expect(slot('Refined Diamond')).toContainText(/4 h 1\d min left/);
+
+  // One pop-up for an item that is done now, none for the old one.
+  expect(await page.evaluate(() => popups)).toEqual([]);
+  member.forge.forge_processes.forge_1 = {
+    1: put(1, 'REFINED_DIAMOND', now),
+    2: put(2, 'POWER_CRYSTAL', now - 24 * hour),
+    3: put(3, 'BEJEWELED_HANDLE', await page.evaluate(() => Date.now() - 30_000)), // Takes 30 seconds at most.
+  };
+  await page.evaluate(() => profileSync.sync({ refresh: true }));
+  await expect.poll(() => page.evaluate(() => popups), { timeout: 15_000 }).toEqual([{ title: 'Bejeweled Handle', text: 'Ready to collect from the forge' }]);
+
+  // Recipes say what is on its way.
+  await page.evaluate(() => itemLibrary.open('DIAMONITE'));
+  await expect(page.locator('#v7View .tile9', { hasText: 'Refined Diamond' }).locator('.owned-count').first()).toHaveText('You have 0 · 1 in the forge');
+
+  // Collected.
+  member.forge.forge_processes.forge_1 = {};
+  await page.evaluate(() => { page = 'home'; render(); return profileSync.sync({ refresh: true }); });
+  await expect(panel).toContainText('Nothing is in the forge.');
+  expect(errors).toEqual([]);
+  await app.close();
+});

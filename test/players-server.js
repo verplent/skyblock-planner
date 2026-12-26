@@ -58,6 +58,10 @@ const member = {
     },
   },
   mining_core: { powder_mithril: 1000, powder_spent_mithril: 4000 },
+  forge: { forge_processes: { forge_1: {
+    1: { type: 'REFINING', id: 'REFINED_DIAMOND', startTime: Date.now() - 86_400_000, slot: 1, notified: false },
+    2: { type: 'REFINING', id: 'REFINED_TITANIUM', startTime: Date.now(), slot: 2, notified: false },
+  } } },
   accessory_bag_storage: { highest_magical_power: 900, selected_power: 'silky' },
   collection: { WHEAT: 5000 },
   loadout: { armor: { 1: { HELMET: container([item('WARDEN_HELMET', '§6Warden Helmet')]) } } },
