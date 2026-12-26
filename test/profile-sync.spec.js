@@ -333,3 +333,22 @@ test('the Catacombs page has a bar for the total XP', async ({}, info) => {
   expect(errors).toEqual([]);
   await app.close();
 });
+
+test('the Catacombs page lists the level every floor needs', async ({}, info) => {
+  const { app, page, errors } = await open(info.outputPath('profile'));
+  await page.locator('#homeNav').click();
+  await page.locator('#skills9 [data-skill="CATACOMBS"]').click();
+  const rows = page.locator('#v7View .floors9 tr');
+  await expect(rows).toHaveCount(16);
+  await expect(rows.nth(1)).toContainText('Combat 15');
+  const levels = await rows.locator('td:nth-child(3)').allTextContents();
+  expect(levels.slice(1).map((text) => Number(text.replace('Catacombs ', '')))).toEqual([1, 3, 5, 9, 14, 19, 24, 24, 26, 28, 30, 32, 34, 36]);
+
+  // Typing a level updates the list.
+  await page.getByLabel('Current level').fill('23');
+  await expect(rows.filter({ hasText: 'F6' })).toContainText('High enough');
+  await expect(rows.filter({ hasText: 'F7' })).toContainText('1 level to go');
+  await expect(rows.filter({ hasText: 'M7' })).toContainText('13 levels to go');
+  expect(errors).toEqual([]);
+  await app.close();
+});

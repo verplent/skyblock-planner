@@ -85,6 +85,14 @@ test('the next election is always open', async (t) => {
   await app.close();
 });
 
+test('the Catacombs page lists the level every floor needs', async (t) => {
+  const app = await launch(t, path.join(work, 'floors'));
+  await app.click('#skills9 [data-skill="CATACOMBS"]');
+  await app.until(() => document.querySelectorAll('.floors9 td').length === 60);
+  assert.deepEqual(await app.run(() => [...document.querySelectorAll('.floors9 tr')].at(-1).textContent), 'M7Wither KingCatacombs 3636 levels to go');
+  await app.close();
+});
+
 test('every page opens without errors, and the icons load', async (t) => {
   const app = await launch(t, path.join(work, 'pages'));
   await app.run(() => {
