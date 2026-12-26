@@ -6,6 +6,7 @@ mod key;
 mod notifications;
 mod pages;
 mod players;
+mod shared;
 mod timer;
 mod updater;
 mod window;
@@ -61,6 +62,9 @@ fn main() {
             notifications::notifications_show,
             notifications::notifications_current,
             notifications::notifications_dismiss,
+            shared::shared_changed,
+            shared::shared_read,
+            shared::shared_write,
             timer::timer_open,
             timer::timer_toggle,
             updater::update_state,

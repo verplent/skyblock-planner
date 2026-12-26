@@ -63,7 +63,8 @@ pub fn script(app: &AppHandle) -> String {
     let found = import.found.get_or_init(|| import.reading.lock().unwrap().take()?.join().ok().flatten());
     let found = found.as_ref().filter(|_| !app.state::<Folder>().file(DONE).exists());
     let platform = if cfg!(windows) { "win32" } else { std::env::consts::OS };
-    format!("window.plannerStart = {};", json!({ "platform": platform, "import": found }))
+    let shared = crate::shared::read(&app.state::<Folder>());
+    format!("window.plannerStart = {};", json!({ "platform": platform, "import": found, "shared": shared }))
 }
 
 #[tauri::command]
