@@ -39,6 +39,13 @@ Type your Minecraft name under **Your player** in the settings menu. The planner
 - Gemstones and reforges on your gear still have to be ticked by hand, and items in the museum don’t count as items you have.
 - The game only shares your items if the API settings in the SkyBlock menu are on. Hypixel can take a few minutes to publish a change.
 
+## Forge
+
+The overview shows what is in your forge once your player is saved: every item, how long it still takes and what is ready to collect. A pop-up tells you when an item is done, and you can turn it off under **Notifications**. Pinned recipes and ingredients say when one of them is being forged.
+
+- Hypixel only says when an item was started. The end is worked out from its forge time, your Quick Forge level and Cole's Molten Forge.
+- An item you start or collect shows up after the next sync, and Hypixel can take a few minutes too.
+
 ## Calculator
 
 Type a calculation into the search bar at the top, like `64 * 1.5k`, and the result shows right below it. **Enter** copies it and keeps it in the bar, so you can go on with it.

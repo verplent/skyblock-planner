@@ -361,6 +361,14 @@ function sharedCollection(members) {
   return sums;
 }
 
+// What is in the forge. A finished item stays there until it is collected.
+function forgeItems(forge) {
+  return Object.values(forge?.forge_processes || {})
+    .flatMap((slots) => Object.values(slots || {}))
+    .filter((item) => item?.id && item.startTime)
+    .map(({ id, slot, startTime }) => ({ id, slot, start: startTime }));
+}
+
 async function findPlayer(name) {
   const uuid = /^[0-9a-f]{32}$/.test(name) ? name : null;
   if (!uuid && !/^\w{1,16}$/.test(name)) throw new PlayerError('not-found');
@@ -461,6 +469,7 @@ async function loadPlayer(name, profileId, refresh) {
       mining: member.mining_core,
       hotm: hotmTrees(member.skill_tree),
       hotmProgress: hotmProgress(member),
+      forge: forgeItems(member.forge),
       fairySouls: member.fairy_soul?.total_collected,
       magicalPower: member.accessory_bag_storage?.highest_magical_power,
       power: member.accessory_bag_storage?.selected_power,

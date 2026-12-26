@@ -21,6 +21,7 @@
     ['Every few hours or more often', events.filter(({ name }) => HOURLY.includes(name))],
     ['Once or twice per SkyBlock year', events.filter(({ name, perk }) => !perk && !HOURLY.includes(name))],
     ['Only with the right mayor or minister', events.filter(({ perk }) => perk)],
+    ['Your player, as soon as it is done', [{ name: 'Forge', next: forgeSlots.next }]], // js/forge.js shows its pop-up when an item is done.
   ];
 
   // ---- Settings ----
@@ -52,7 +53,8 @@
   const mayorKnown = (now) => Number(mayorData?.lastUpdated) > termStart(now) + 5 * 60_000;
 
   // The first start after `from`, or null while it isn't known.
-  function nextStart({ perk, offsets, period }, from, now) {
+  function nextStart({ perk, offsets, period, next }, from, now) {
+    if (next) return next(from);
     const start = Math.min(...offsets.map((offset) => {
       const first = v7Epoch + offset;
       return first + Math.ceil((from - first) / period) * period;
@@ -119,6 +121,7 @@
       const now = Date.now();
       const start = nextStart(event, now, now);
       next.textContent = start !== null ? `${wait(start - now)} · ${v7Date(start)}`
+        : event.next ? 'Nothing is being forged'
         : mayorKnown(now) ? 'Not with the current mayor and minister' : 'The current mayor isn’t loaded yet';
     };
     next.refresh();
