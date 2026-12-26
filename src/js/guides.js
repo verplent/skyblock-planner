@@ -89,15 +89,22 @@ function catacombsTotal(p,xp){
  now=lv>=max?Math.max(all,total):Math.min(xp[lv]+partial,xp[lv+1]-1),bar=el('progress');bar.max=all;bar.value=now;bar.setAttribute('aria-label','Total Catacombs XP');
  out.replaceChildren(el('b','',fmt(now)+' / '+fmt(all)+' XP'),small('Level '+lv+' / '+max+' · '+(now<all?(Math.floor(now/all*1000)/10)+'% · '+fmt(all-now)+' XP to level '+max:now>all?fmt(now-all)+' XP past level '+max:'Complete')),bar)}
 }
+// Every floor: name, boss, required level, and the skill if it is not Catacombs. From hypixelskyblock.minecraft.wiki/w/Catacombs/Floors
+const floors=[['Entrance','Watcher',15,'COMBAT'],['F1','Bonzo',1],['F2','Scarf',3],['F3','Professor',5],['F4','Thorn',9],['F5','Livid',14],['F6','Sadan',19],['F7','Wither Lords',24],
+ ['M1','Bonzo',24],['M2','Scarf',26],['M3','Professor',28],['M4','Thorn',30],['M5','Livid',32],['M6','Sadan',34],['M7','Wither King',36]];
+function floorLevels(p){
+ title(p,'Floor requirements');p.append(small('You also have to beat the floor before it. Master Mode (M1 to M7) opens after F7.'));let out=box(p,'floors9');
+ return ()=>{out.replaceChildren();table(out,[['Floor','Boss','Required level','Your level'],...floors.map(([f,boss,need,skill='Catacombs'])=>{let left=need-(mem().progress[skill]?.lv||0);return [f,boss,label(skill)+' '+need,left>0?left+(left===1?' level':' levels')+' to go':'✓ High enough']})])}
+}
 function planner(k){
- let totalBox=k==='CATACOMBS'&&box(view),p=box(view),sl=k==='SLAYER',ca=k==='CATACOMBS',spec=skills[k],id=k;title(p,sl?'Quest planner':ca?'Dungeon XP':'Level planner');
+ let totalBox=k==='CATACOMBS'&&box(view),floorBox=k==='CATACOMBS'&&box(view),p=box(view),sl=k==='SLAYER',ca=k==='CATACOMBS',spec=skills[k],id=k;title(p,sl?'Quest planner':ca?'Dungeon XP':'Level planner');
  if(sl||ca){let choices=sl?keys(bosses):['Catacombs','Healer','Mage','Berserk','Archer','Tank'];id=mem()[k]||choices[0];select(p,sl?'Boss':'Track',Object.fromEntries(choices.map(n=>[n,label(n)])),id,v=>{mem()[k]=v;save();render()})}
  let xp=sl?bosses[id][0]:ca?db.cata.map((n,i,a)=>a.slice(0,i+1).reduce((x,y)=>x+y,0)):spec.levels.map(l=>l.totalExpRequired);
- xp=[0,...xp];let max=xp.length-1,st=mem().progress[id]??={lv:0,partial:0,goal:max,rate:0,stage:0},g=grid(p),drawTotal=ca&&catacombsTotal(totalBox,xp);
+ xp=[0,...xp];let max=xp.length-1,st=mem().progress[id]??={lv:0,partial:0,goal:max,rate:0,stage:0},g=grid(p),drawTotal=ca&&catacombsTotal(totalBox,xp),drawFloors=ca&&floorLevels(floorBox);
  let lv=field(g,'Current level',st.lv,n=>{st.lv=Math.min(max,Math.floor(n));calc()}),part=field(g,'XP into level',st.partial,n=>{st.partial=n;calc()}),target=field(g,'Target level',st.goal,n=>{st.goal=Math.min(max,Math.floor(n));calc()});lv.max=target.max=max;
  if(sl)select(g,'Boss tier',Object.fromEntries(bosses[id][1].map((x,i)=>[i,'Tier '+(i+1)+' · '+fmt(x)+' XP'])),st.stage,x=>{st.stage=Number(x);calc()});
  else field(g,ca?'XP per run':'XP per action',st.rate,n=>{st.rate=n;calc()});
- let out=box(p,'summary9');function calc(){if(ca)drawTotal();
+ let out=box(p,'summary9');function calc(){if(ca){drawTotal();drawFloors()}
  let need=Math.max(0,xp[st.goal]-xp[st.lv]-st.partial),per=sl?bosses[id][1][st.stage]:st.rate;
  out.replaceChildren();if(!lv.validity.valid||!target.validity.valid||st.partial>=(xp[st.lv+1]-xp[st.lv])||st.lv===max&&st.partial>0){out.append(small('Check the level and XP. Enter only the XP gained since reaching your current level.'));return}
  let bar=el('progress');bar.max=xp[st.goal]||1;bar.value=need?xp[st.goal]-need:bar.max;out.append(el('b','',fmt(need)+' XP left'),small('Target · '+fmt(xp[st.goal])+' total XP'+(per?'   /   '+fmt(Math.ceil(need/per))+(sl?' bosses':ca?' runs':' actions'):'')),bar);
