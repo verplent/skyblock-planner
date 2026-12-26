@@ -33,6 +33,16 @@ test('planner loads and every sidebar page opens without errors', async ({}, inf
   await app.close();
 });
 
+test('the next election is always open', async ({}, info) => {
+  const { app, page } = await open(info.outputPath('profile'));
+  const panel = page.locator('#mayorPanel');
+  await expect(panel.getByRole('heading', { name: 'Next election & candidates' })).toBeVisible();
+  await expect(page.locator('#mayorNext')).toBeVisible();
+  await expect(page.locator('#v7Term')).toBeVisible();
+  await expect(panel.locator('details:has(#mayorNext)')).toHaveCount(0);
+  await app.close();
+});
+
 test('progress is still there after a restart', async ({}, info) => {
   const profile = info.outputPath('profile');
   const first = await open(profile);
