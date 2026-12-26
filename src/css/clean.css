@@ -144,8 +144,9 @@ button.tile9,.v713-shortcut,.v7-result,.mob-result{min-height:52px;padding:9px 1
 .pin-card{padding:16px;background:var(--surface-2);display:flex;flex-direction:column}.pin-card h3{font-size:15px;margin:6px 0}.pin-card .pin-actions{margin-top:auto;padding-top:12px;border:0}
 .home-status{grid-column:1/-1;margin:0}.empty-home{grid-column:1/-1;padding:12px 0}
 .mayor-meta h2{margin:0}.mayor-meta button{padding:6px 11px;font-size:13px}
-#mayorStatus{margin:6px 0 12px}
-.mayor-card{padding:0 0 14px;border:0;border-bottom:1px solid var(--edge);border-radius:0;background:none}#mayorCurrent .mayor-card:last-child{border:0;padding-bottom:4px}
+#mayorStatus{margin:6px 0 12px}.mayor-next{margin:10px 0 12px;padding-top:14px;border-top:1px solid var(--edge);font-size:15px}
+.mayor-card{padding:0 0 14px;border:0;border-bottom:1px solid var(--edge);border-radius:0;background:none}#mayorCurrent .mayor-card:last-child{border:0;padding-bottom:4px}#mayorNext+#v7Term{margin-top:12px}
+@media(max-width:1050px){#mayorCurrent .mayor-card{border:0;padding-bottom:4px}}
 .mayor-perk{padding:8px 0 0;border:0}.mayor-perk strong{color:var(--text);font-weight:600}.mayor-perk p{margin:2px 0 0;font-size:13px}
 .v713-portrait,.layout9 #mayorCurrent .v713-portrait{width:48px;height:48px;min-width:48px;border-color:var(--edge);background:var(--surface-2)}.v713-mayor-head h3{margin:0!important;font-size:16px!important}
 .layout9 #mayorCurrent .v713-mayor-head{flex-direction:row;align-items:center;gap:12px}

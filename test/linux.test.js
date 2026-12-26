@@ -78,6 +78,13 @@ test('takes over the progress of the old app, and keeps its own', async (t) => {
   await app.close();
 });
 
+test('the next election is always open', async (t) => {
+  const app = await launch(t, path.join(work, 'election'));
+  await app.until(() => document.getElementById('mayorNext').getBoundingClientRect().height > 0);
+  assert.equal(await app.run(() => Boolean(document.getElementById('mayorNext').closest('details'))), false);
+  await app.close();
+});
+
 test('every page opens without errors, and the icons load', async (t) => {
   const app = await launch(t, path.join(work, 'pages'));
   await app.run(() => {

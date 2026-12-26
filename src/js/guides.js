@@ -159,6 +159,5 @@ function tasks(){
  }}
 function dashboard(){tasks();cards.replaceChildren();keys(names).forEach(k=>card(cards,k));pins.replaceChildren();pinlist(pins)}
 if(!mayorData||mayorData.lastUpdated<db.election.lastUpdated){mayorData=db.election;mayorSource='Included snapshot · refresh online'}
-{let panel=$('mayorPanel'),notes=panel.querySelectorAll(':scope>p:not(#mayorStatus)'),d=fold(panel,'Next election & candidates');d.append($('mayorNext'),$('v7Term'),...notes);panel.querySelector('h3').remove()}
 let show=showMayor;showMayor=function(){show();if(matchMedia('(max-width:1050px)').matches)for(let c of $('mayorCurrent').children){let perks=[...c.querySelectorAll('.mayor-perk')];if(perks.length){let d=fold(c,'Perks · '+perks.length);d.append(...perks)}}if(mayorData&&Date.now()-mayorData.lastUpdated>600000){for(let x of $('mayorCurrent').querySelectorAll('.eyebrow'))x.textContent=x.textContent.replace(/Active/i,'Snapshot');$('mayorStatus').textContent='Snapshot · '+new Date(mayorData.lastUpdated).toLocaleString()+' · '+(mayorBusy?'Refreshing…':'May be outdated')}};render();
 })();
