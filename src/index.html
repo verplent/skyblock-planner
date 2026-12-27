@@ -1,6 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SkyBlock Planner V9 Desktop | verplent</title>
 <script src="/native/start.js"></script>
 <script src="js/native.js"></script>
+<script src="js/shared-progress.js"></script>
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/layout-1.css">
 <link rel="stylesheet" href="css/layout-2.css">
@@ -44,6 +45,9 @@
 <label><input type="checkbox" id="wikiIcons"> Load wiki icons when online</label>
 <div class="eyebrow">Events</div>
 <button id="notificationsButton">Notifications</button>
+<div id="openKeySettings" hidden><div class="eyebrow">Key that opens the planner</div>
+<button type="button" id="openKey" aria-live="polite"></button>
+<button type="button" id="openKeyReset">Default key</button></div>
 <div id="updateSettings" hidden><div class="eyebrow">Updates</div>
 <label title="Every build that passes its tests on GitHub, also from changes that are not released yet"><input type="checkbox" id="actionsBuilds"> Update to Actions builds instead of releases</label></div>
 <div class="eyebrow">Your progress</div>
@@ -94,4 +98,5 @@
 <script src="js/history.js"></script>
 <script src="js/theme-switch.js"></script>
 <script src="js/updates.js"></script>
+<script src="js/open-key.js"></script>
 <script src="js/timer-button.js"></script></body></html>

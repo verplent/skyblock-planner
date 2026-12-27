@@ -17,112 +17,6 @@
     }
   }
 
-  // The progress is shared with the planner mod in Minecraft, through a file in the app's folder: see
-  // src-tauri/src/shared.rs, and SharedProgress.java of the mod. Whoever saved last wins. An app without it leaves
-  // plannerStart.shared out, and then nothing is shared.
-  if (window.plannerStart.shared !== undefined) shareProgress(window.plannerStart.shared);
-
-  function shareProgress(start) {
-    const SEEN = 'planner-shared-seen'; // The save of the file that this copy has.
-    const DIRTY = 'planner-shared-dirty'; // A change that is not in the file yet.
-    // Only of use where it was saved.
-    const OWN = new Set([SEEN, DIRTY, 'verplent-mining-mayor-cache-v1']);
-    const { setItem, removeItem } = Storage.prototype;
-    const mark = (name, value) => setItem.call(localStorage, name, value);
-    const seen = () => Number(localStorage.getItem(SEEN)) || 0;
-    let applying = false;
-    let pushing = false;
-    let timer;
-
-    function saved() {
-      const data = {};
-      for (let i = 0; i < localStorage.length; i++) {
-        const name = localStorage.key(i);
-        if (!OWN.has(name)) data[name] = localStorage.getItem(name);
-      }
-      return data;
-    }
-
-    function apply(shared) {
-      applying = true;
-      try {
-        for (const name of Object.keys(saved())) {
-          if (!(name in shared.data)) localStorage.removeItem(name);
-        }
-        for (const [name, value] of Object.entries(shared.data)) {
-          if (!OWN.has(name) && localStorage.getItem(name) !== value) localStorage.setItem(name, value);
-        }
-      } finally {
-        applying = false;
-      }
-      mark(SEEN, String(shared.changed));
-      removeItem.call(localStorage, DIRTY);
-    }
-
-    async function push() {
-      clearTimeout(timer);
-      timer = undefined;
-      pushing = true;
-      try {
-        mark(SEEN, String(await invoke('shared_write', { data: saved() })));
-        removeItem.call(localStorage, DIRTY);
-      } catch (error) {
-        console.error('Shared progress:', error);
-      } finally {
-        pushing = false;
-      }
-    }
-
-    function changed(name) {
-      if (applying || OWN.has(name)) return;
-      mark(DIRTY, '1');
-      clearTimeout(timer);
-      timer = setTimeout(push, 800);
-    }
-    Storage.prototype.setItem = function (name, value) {
-      setItem.call(this, name, value);
-      if (this === localStorage) changed(String(name));
-    };
-    Storage.prototype.removeItem = function (name) {
-      removeItem.call(this, name);
-      if (this === localStorage) changed(String(name));
-    };
-
-    // Before the other scripts read anything.
-    const latest = start && start.data ? start.changed : 0;
-    if (latest > seen()) apply(start);
-    else if (latest < seen() || latest === 0 || localStorage.getItem(DIRTY)) push();
-
-    // While the planner is open, a save of the other one replaces what it shows.
-    if (!/\/(index\.html)?$/.test(location.pathname)) return;
-    function reloadWhenIdle() {
-      if (document.activeElement?.matches('input, textarea, select')) setTimeout(reloadWhenIdle, 1000);
-      else location.reload();
-    }
-    let checking = false;
-    async function check() {
-      if (checking || pushing || timer !== undefined) return;
-      checking = true;
-      try {
-        if (localStorage.getItem(DIRTY)) await push(); // The last try failed.
-        else if ((await invoke('shared_changed')) > seen()) {
-          const shared = await invoke('shared_read');
-          if (shared?.data && shared.changed > seen() && !pushing && timer === undefined) {
-            apply(shared);
-            reloadWhenIdle();
-          }
-        }
-      } catch (error) {
-        console.error('Shared progress:', error);
-      } finally {
-        checking = false;
-      }
-    }
-    setInterval(check, 4000);
-    addEventListener('focus', check);
-    document.addEventListener('visibilitychange', check);
-  }
-
   window.plannerUpdates = {
     state: () => invoke('update_state'),
     install: () => invoke('update_install'),
@@ -143,6 +37,14 @@
     isOpen: () => invoke('timer_open'),
     toggle: () => invoke('timer_toggle'),
     onChange: (listener) => on('timer-open', listener),
+  };
+
+  // The key that opens the planner in Minecraft. Only the mod has one.
+  if (window.plannerStart.openKey) window.plannerOpenKey = {
+    state: () => invoke('open_key'), // { name, choosing }
+    choose: () => invoke('open_key_choose'), // The next key that is pressed. Again: stop waiting for one.
+    reset: () => invoke('open_key_reset'),
+    onChange: (listener) => on('open-key', listener),
   };
 
   window.plannerNotifications = {

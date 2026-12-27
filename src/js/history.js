@@ -113,6 +113,30 @@
     if (event.key === 'Escape') settings.open = false;
   });
 
-  window.plannerHistory = { scroller };
+  // js/shared-progress.js loads the page again when the planner in Minecraft has changed something. That should not take
+  // the user back to the overview.
+  const REOPEN = 'planner-reopen';
+  const query = document.getElementById('v7query');
+  function keep() {
+    try {
+      sessionStorage.setItem(REOPEN, JSON.stringify({ place: currentPage(), scroll: scroller().scrollTop, query: query.value }));
+    } catch {}
+  }
+  function reopen() {
+    try {
+      const kept = JSON.parse(sessionStorage.getItem(REOPEN));
+      sessionStorage.removeItem(REOPEN);
+      if (!kept) return;
+      open(kept.place);
+      entries[0] = { place: currentPage(), name: pageName(), scroll: 0 };
+      scroller().scrollTop = kept.scroll;
+      query.value = kept.query;
+    } catch (error) {
+      console.error('The page could not be opened again:', error);
+    }
+  }
+
+  window.plannerHistory = { scroller, keep };
+  reopen();
   update();
 })();
