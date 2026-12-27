@@ -118,6 +118,42 @@ test('every page opens without errors, and the icons load', async (t) => {
   await app.close();
 });
 
+test('it shares the progress with the planner mod in Minecraft, in both directions', async (t) => {
+  const profile = path.join(work, 'shared');
+  const file = path.join(profile, 'shared-progress.json');
+  const KEY = 'verplent-mining-planner-v2';
+  const read = () => {
+    const { changed, by, data } = JSON.parse(fs.readFileSync(file));
+    return { changed, by, data, state: JSON.parse(data[KEY]) };
+  };
+  // What the mod does, see its SharedProgress.java.
+  const saveInGame = (change) => {
+    const { changed, data, state } = read();
+    change(state, data);
+    fs.writeFileSync(`${file}.game`, JSON.stringify({ changed: changed + 1, by: 'game', data: { ...data, [KEY]: JSON.stringify(state) } }));
+    fs.renameSync(`${file}.game`, file);
+  };
+  let app = await launch(t, profile);
+  await app.run(() => { state.pins = ['Titanium Drill DR-X555']; save(); });
+  await until('the pin in the file', async () => read().by === 'app' && read().state.pins.length === 1);
+  await app.run(() => { v7Go('mobs'); });
+  saveInGame((state) => { state.pins.push("Divan's Drill"); });
+  await app.until(() => state.pins.length === 2);
+  assert.deepEqual(await app.run(() => [page, v7Page]), ['v7', 'mobs']); // Still where the user was.
+  await app.run(() => { state.pins.shift(); save(); });
+  await until('the removed pin', async () => read().state.pins.join() === "Divan's Drill");
+  await app.close();
+
+  saveInGame((state, data) => {
+    state.pins.push('Titanium Drill DR-X555');
+    data['verplent-mining-planner-theme-desktop'] = 'burgundy';
+  });
+  app = await launch(t, profile);
+  assert.deepEqual(await app.run(() => [state.pins, document.documentElement.dataset.mpTheme]), [["Divan's Drill", 'Titanium Drill DR-X555'], 'burgundy']);
+  assert.equal(await app.run(() => document.getElementById('openKeySettings').hidden), true); // Only in the game.
+  await app.close();
+});
+
 test('Glass, the timer and the pop-ups work', async (t) => {
   const profile = path.join(work, 'windows');
   const app = await launch(t, profile);

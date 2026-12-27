@@ -38,7 +38,7 @@ body .top #timerButton[aria-pressed=true]{border-color:var(--accent);color:var(-
 .top .settings-menu button,.settings-menu label{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:38px;padding:8px 10px;border:1px solid transparent;border-radius:8px;background:none;box-shadow:none;color:var(--text);font-family:inherit;font-size:14px;font-weight:500;line-height:1.3;text-align:left;cursor:pointer}
 #themes{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px 0}
 .top #themes button{min-width:0;justify-content:center;min-height:36px;padding:6px 4px;border-color:var(--edge);font-size:13px}.top #themes button[aria-pressed=true]{border-color:var(--accent);color:var(--tint)}
-#updateSettings:not([hidden]){display:grid;gap:4px}#updateSettings .eyebrow{margin-top:8px;padding-top:12px;border-top:1px solid var(--edge)}#updateSettings input{flex:none}
+#updateSettings:not([hidden]),#openKeySettings:not([hidden]){display:grid;gap:4px}:is(#updateSettings,#openKeySettings) .eyebrow{margin-top:8px;padding-top:12px;border-top:1px solid var(--edge)}#updateSettings input{flex:none}.top #openKey{border-color:var(--edge);font-weight:650}.top #openKey[aria-pressed=true]{border-color:var(--accent);color:var(--tint)}
 
 /* Sidebar */
 .side{padding:18px 12px 24px;background:#141416;border-right:1px solid var(--edge);box-shadow:none;scrollbar-width:thin}

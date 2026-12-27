@@ -1,6 +1,6 @@
-// The progress shared with the planner mod in Minecraft. src/js/native.js keeps what the pages save (localStorage) in
-// this file, and the mod reads and writes the same file when it finds the app's folder (SharedProgress.java of the
-// mod). The newest save wins.
+// The progress shared with the planner mod in Minecraft. src/js/shared-progress.js keeps what the pages save
+// (localStorage) in this file, and the mod reads and writes the same file when it finds the app's folder
+// (SharedProgress.java of the mod). The pages merge what both have changed.
 use crate::Folder;
 use serde_json::{json, Map, Value};
 use std::{
@@ -33,6 +33,14 @@ pub fn write(folder: &Folder, data: Map<String, Value>, by: &str) -> Result<u64,
     Ok(changed)
 }
 
+/// Fails with "newer" if the file is not the save anymore that the page has merged its own changes with.
+fn write_after(folder: &Folder, data: Map<String, Value>, after: Option<u64>) -> Result<u64, String> {
+    if after.is_some_and(|after| read(folder)["changed"] != json!(after)) {
+        return Err("newer".into());
+    }
+    write(folder, data, "app")
+}
+
 #[tauri::command]
 pub fn shared_changed(folder: State<Folder>) -> u64 {
     read(&folder)["changed"].as_u64().unwrap_or(0)
@@ -44,8 +52,8 @@ pub fn shared_read(folder: State<Folder>) -> Value {
 }
 
 #[tauri::command]
-pub fn shared_write(folder: State<Folder>, data: Map<String, Value>) -> Result<u64, String> {
-    write(&folder, data, "app")
+pub fn shared_write(folder: State<Folder>, data: Map<String, Value>, after: Option<u64>) -> Result<u64, String> {
+    write_after(&folder, data, after)
 }
 
 #[cfg(test)]
@@ -63,6 +71,9 @@ mod tests {
         let saved = read(&folder);
         assert_eq!(saved["changed"], json!(second));
         assert_eq!(saved["data"], json!({ "verplent-mining-planner-v2": "{\"pins\":[]}" }));
+        assert_eq!(write_after(&folder, Map::new(), Some(first)), Err("newer".into()));
+        assert_eq!(read(&folder), saved);
+        assert!(write_after(&folder, Map::new(), Some(second)).unwrap() > second);
         assert_eq!(fs::read_dir(&folder.0).unwrap().count(), 1); // No file was left over.
         fs::remove_dir_all(&folder.0).unwrap();
     }
