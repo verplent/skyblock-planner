@@ -151,6 +151,7 @@ test('it shares the progress with the planner mod in Minecraft, in both directio
   app = await launch(t, profile);
   assert.deepEqual(await app.run(() => [state.pins, document.documentElement.dataset.mpTheme]), [["Divan's Drill", 'Titanium Drill DR-X555'], 'burgundy']);
   assert.equal(await app.run(() => document.getElementById('openKeySettings').hidden), true); // Only in the game.
+  assert.equal(await app.run(() => document.getElementById('pinsOverlaySettings').hidden), true);
   await app.close();
 });
 

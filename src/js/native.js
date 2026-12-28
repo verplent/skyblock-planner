@@ -47,6 +47,12 @@
     onChange: (listener) => on('open-key', listener),
   };
 
+  // The pinned recipes over the game. Only the mod shows them, and only newer ones can turn them off.
+  if (window.plannerStart.pinsOverlay) window.plannerPinsOverlay = {
+    isOn: () => invoke('pins_overlay'),
+    set: (shown) => invoke('pins_overlay_set', { on: shown }),
+  };
+
   window.plannerNotifications = {
     show: (notes, sound) => invoke('notifications_show', { notes, sound: Boolean(sound) }),
     // For the pop-up itself.
