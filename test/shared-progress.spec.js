@@ -260,9 +260,11 @@ test('an app from before the sync keeps its progress, although the nearly empty 
   game.stop();
 });
 
-test('the synced player is shared without loading the page again, and no donation is lost', () => pair(async (app, game) => {
+test('the synced player is shared without loading the page again, and no donation is lost', () => pair(async (app, game, file) => {
   const PROFILE = 'verplent-synced-profile';
   const profile = (at, museum) => JSON.stringify({ uuid: 'u', profile: { id: 'p' }, at, museum, donated: [], stock: { COINS: at } });
+  app.save((state) => { state.me = { uuid: 'u' }; });
+  await settle();
   const { reloads } = game;
   let told = 0;
   game.events['planner-profile'] = () => { told++; };
@@ -272,4 +274,12 @@ test('the synced player is shared without loading the page again, and no donatio
   game.storage.setItem(PROFILE, profile(1, ['B'])); // An older answer that came later.
   await settle();
   for (const { storage } of [app, game]) expect(JSON.parse(storage.getItem(PROFILE))).toMatchObject({ at: 2, stock: { COINS: 2 }, museum: ['A', 'B'] });
+  const old = structuredClone(file.data); // Versions before this one leave it out.
+  delete old[PROFILE];
+  Object.assign(file, { data: old, changed: file.changed + 1 });
+  await settle();
+  expect(app.storage.getItem(PROFILE)).toBeTruthy();
+  app.save((state) => { delete state.me; });
+  await settle();
+  for (const { storage } of [app, game]) expect(storage.getItem(PROFILE)).toBeNull();
 }));

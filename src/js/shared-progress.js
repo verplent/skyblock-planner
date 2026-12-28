@@ -116,7 +116,7 @@
     }
     function merge(path, before, own, other) {
       if (same(own, other)) return own;
-      if (path.length === 1 && path[0] === PROFILE && own && other) return mergeProfiles(own, other);
+      if (path.length === 1 && path[0] === PROFILE) return own && other ? mergeProfiles(own, other) : own ?? other;
       if (isObject(own) && isObject(other)) {
         return mergeNames(path, isObject(before) ? before : {}, own, other, [...new Set([...Object.keys(other), ...Object.keys(own)])]);
       }
@@ -140,6 +140,8 @@
     }
 
     const data = mergeNames([], base || {}, mine, theirs, [...new Set([...Object.keys(theirs), ...Object.keys(mine)])]);
+    // Goes with the player, and not when a version that doesn't share it has written the file.
+    if (!data[PROGRESS]?.me) delete data[PROFILE];
     return { data, theirs, file: { ...close(data), [TIMES]: JSON.stringify(merged) } };
   }
 
