@@ -1,5 +1,5 @@
 // Keeps the planner and the planner mod in Minecraft the same. Both keep what their pages save (localStorage) in one
-// file in the app's folder: see src-tauri/src/shared.rs, and SharedProgress.java of the mod. Runs before the scripts
+// small database, a file in the app's folder: see src-tauri/src/shared.rs, and SharedProgress.java of the mod. Runs before the scripts
 // that read anything. An app or a mod without that file leaves plannerStart.shared out, and then nothing is shared.
 (() => {
   const start = window.plannerStart?.shared;
@@ -8,21 +8,22 @@
 
   const PROGRESS = 'verplent-mining-planner-v2';
   const SALES = 'verplent-item-sales';
+  const PROFILE = 'verplent-synced-profile'; // What js/profile-sync.js read of the saved player.
   const BASE = 'planner-shared-base'; // What this copy and the file last had in common, to see who changed what.
+  const SAVED = 'planner-shared-saved'; // When something was last saved here.
+  const TIMES = 'planner-shared-times'; // In the file: when each value was changed, so that the newest one is kept.
   const OLD_SEEN = 'planner-shared-seen'; // The first version of this kept these two instead.
   const OLD_DIRTY = 'planner-shared-dirty';
-  // Only of use where it was saved. Both load the player and the mayor by themselves.
-  const OWN = new Set([BASE, OLD_SEEN, OLD_DIRTY, 'verplent-mining-mayor-cache-v1', 'verplent-synced-profile', 'skyblock-planner-notified']);
+  // Only of use where it was saved.
+  const OWN = new Set([BASE, SAVED, TIMES, OLD_SEEN, OLD_DIRTY, 'verplent-mining-mayor-cache-v1', 'skyblock-planner-notified']);
   // Nothing on the page has to be drawn again for these.
-  const QUIET = new Set([SALES, 'skyblock-planner-timer-seconds', 'skyblock-planner-molten-forge', 'mp.trails.open']);
+  const QUIET = new Set([SALES, PROFILE, 'skyblock-planner-timer-seconds', 'skyblock-planner-molten-forge', 'mp.trails.open']);
   // With these inside, so that a pin made here and a check made there are both kept.
   const MERGED = new Set([PROGRESS, SALES]);
 
   // ---- Merging ----
 
   const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-  const isList = (value) => Array.isArray(value) && value.every((one) => typeof one !== 'object');
-
   function hash(text) {
     let a = 5381;
     let b = 52711;
@@ -43,24 +44,103 @@
   }
   const same = (a, b) => JSON.stringify(trace(a)) === JSON.stringify(trace(b));
 
-  // What both have changed is only taken from one: mine, or theirs.
-  function merge(base, mine, theirs, prefer) {
-    if (same(mine, theirs) || same(theirs, base)) return mine;
-    if (same(mine, base)) return theirs;
-    if (isObject(mine) && isObject(theirs)) {
-      const merged = {};
-      for (const name of new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
-        const value = merge(isObject(base) ? base[name] : undefined, mine[name], theirs[name], prefer);
-        if (value !== undefined) merged[name] = value;
+  // How many things are saved in it. Zero for what is empty or switched off.
+  function weight(value) {
+    if (value === null || typeof value !== 'object') return value ? 1 : 0;
+    return Object.values(value).reduce((sum, one) => sum + weight(one), 0);
+  }
+
+  // What tells the entries of a list apart: pins are names, sales are [price, time], players have an id and tasks a text.
+  const keyOf = (one) => (isObject(one) ? one.uuid ?? one.text : JSON.stringify(one));
+  const keyed = (list) => new Map(list.map((one) => [keyOf(one), one]));
+  const hasKeys = (list) => list.every((one) => keyOf(one) !== undefined);
+
+  // The newest answer of Hypixel. A donation to the museum is for good, so the known ones of both are kept.
+  function mergeProfiles(mine, theirs) {
+    try {
+      const [a, b] = [JSON.parse(mine), JSON.parse(theirs)];
+      const [text, newest, older] = a.at > b.at ? [mine, a, b] : [theirs, b, a];
+      if (a.uuid !== b.uuid || a.profile.id !== b.profile.id) return text;
+      const both = (name) => [...new Set([...(newest[name] || []), ...(older[name] || [])])];
+      return JSON.stringify({ ...newest, museum: newest.museum || older.museum ? both('museum') : null, donated: both('donated') });
+    } catch {
+      return theirs;
+    }
+  }
+
+  const KEPT = 30 * 24 * 60 * 60_000; // How long the times are kept.
+  function readTimes(file) {
+    try {
+      const times = JSON.parse(file.data[TIMES]);
+      if (isObject(times)) return times;
+    } catch {}
+    return null; // From a version without them.
+  }
+
+  // Combines what is saved here with the file. Each value comes from the side that changed it. If both did, the newest
+  // change is kept, and nothing is deleted that the other side has just changed. Without a base nobody knows who changed
+  // what: then everything is kept, and where the two differ, the side with more in it wins.
+  function mergeFile(base, mine, file) {
+    const theirs = open(file.data);
+    const times = readTimes(file);
+    const saved = Number(localStorage.getItem(SAVED));
+    const first = !base && !saved;
+    const more = weight(mine) - weight(theirs) || (window.plannerGame ? -1 : 1);
+    const oldest = Date.now() - KEPT;
+    const merged = Object.fromEntries(Object.entries(times || {}).filter(([, time]) => time > oldest));
+
+    function changedAt(path) {
+      if (!times) return file.changed;
+      for (let end = path.length; end; end--) {
+        const time = times[path.slice(0, end).join('\n')];
+        if (time) return time;
       }
-      return merged;
+      return 0;
     }
-    if (isList(mine) && isList(theirs)) {
-      const before = Array.isArray(base) ? base : [];
-      const kept = theirs.filter((one) => mine.includes(one) || !before.includes(one));
-      return [...kept, ...mine.filter((one) => !before.includes(one) && !theirs.includes(one))];
+    function mineWins(path, before, own, other) {
+      if (first) return (weight(own) - weight(other) || more) > 0;
+      if (same(other, before)) return true;
+      if (same(own, before)) return false;
+      if (own === undefined || other === undefined) return other === undefined;
+      return (saved || Date.now()) >= changedAt(path);
     }
-    return prefer === 'theirs' ? theirs : mine;
+    function pick(path, before, own, other) {
+      if (!mineWins(path, before, own, other)) return other;
+      merged[path.join('\n')] = saved || Date.now();
+      return own;
+    }
+    function mergeNames(path, before, own, other, names) {
+      return Object.fromEntries(names
+        .map((name) => [name, merge([...path, name], before?.[name], own[name], other[name])])
+        .filter(([, value]) => value !== undefined));
+    }
+    function merge(path, before, own, other) {
+      if (same(own, other)) return own;
+      if (path.length === 1 && path[0] === PROFILE && own && other) return mergeProfiles(own, other);
+      if (isObject(own) && isObject(other)) {
+        return mergeNames(path, isObject(before) ? before : {}, own, other, [...new Set([...Object.keys(other), ...Object.keys(own)])]);
+      }
+      if (!Array.isArray(own) || !Array.isArray(other)) return pick(path, before, own, other);
+      const old = Array.isArray(before) ? before : [];
+      if (hasKeys(own) && hasKeys(other) && hasKeys(old)) {
+        const [a, b, c] = [own, other, old].map(keyed);
+        // In the order of the side that changed it last.
+        const order = mineWins(path, before, own, other) ? [...a.keys(), ...b.keys()] : [...b.keys(), ...a.keys()];
+        if (!same(own, before)) merged[path.join('\n')] = Math.max(saved || Date.now(), changedAt(path));
+        const list = [...new Set(order)]
+          .map((key) => merge([...path, key], c.get(key), a.get(key), b.get(key)))
+          .filter((one) => one !== undefined);
+        return list.length && list.every(Array.isArray) ? list.sort((x, y) => x[1] - y[1]) : list;
+      }
+      // A fixed number of places, such as the five HOTM loadouts. Two different trees are never mixed the first time.
+      if (own.length === other.length) {
+        return own.map((one, i) => (first ? pick : merge)([...path, String(i)], old[i], one, other[i]));
+      }
+      return pick(path, before, own, other);
+    }
+
+    const data = mergeNames([], base || {}, mine, theirs, [...new Set([...Object.keys(theirs), ...Object.keys(mine)])]);
+    return { data, theirs, file: { ...close(data), [TIMES]: JSON.stringify(merged) } };
   }
 
   // ---- What is saved here ----
@@ -122,7 +202,8 @@
       const levels = Object.entries(progress.atlas9.progress || {});
       shown[PROGRESS].atlas9 = {
         ...progress.atlas9,
-        done: undefined,
+        // The amounts and floors of the saved player. What was ticked by hand is in there too, and has to show up.
+        done: Object.fromEntries(Object.entries(progress.atlas9.done || {}).filter(([id]) => !/^(collection|shard|floor)/.test(id))),
         progress: Object.fromEntries(levels.map(([id, level]) => [id, { ...level, lv: undefined, partial: undefined, total: undefined }])),
       };
     }
@@ -138,9 +219,7 @@
     let base = readBase();
     if (!base && Number(localStorage.getItem(OLD_SEEN)) && !localStorage.getItem(OLD_DIRTY)) base = mine;
     if (start.data) {
-      const theirs = open(start.data);
-      // The first time, both can have progress. Everything is kept, and what differs is taken from the desktop app.
-      const merged = merge(base || {}, mine, theirs, !base && window.plannerGame ? 'theirs' : 'mine');
+      const { data: merged, theirs } = mergeFile(base, mine, start);
       put(merged, names(mine, merged));
       saveBase(theirs);
       dirty = !same(merged, theirs);
@@ -156,13 +235,17 @@
   let leaving = false; // The page is loaded again and must not save what it still remembers.
   let timer;
   let busy = false;
+  let again = false; // Asked to look once more while busy.
   let touched = 0; // When the user last did something here.
 
   function changed(name) {
     if (OWN.has(name)) return;
     dirty = true;
+    try {
+      setItem.call(localStorage, SAVED, String(Date.now()));
+    } catch {}
     clearTimeout(timer);
-    timer = setTimeout(sync, 300);
+    timer = setTimeout(sync, 100);
   }
   Storage.prototype.setItem = function (name, value) {
     if (this !== localStorage) return setItem.call(this, name, value);
@@ -191,25 +274,40 @@
   }
 
   async function sync() {
+    if (busy) again = true;
     if (busy || leaving) return;
     busy = true;
+    again = false;
     clearTimeout(timer);
     try {
       if (!dirty && (await invoke('shared_changed')) === seen) return;
-      const { changed: number, data } = await invoke('shared_read');
+      const file = await invoke('shared_read');
       dirty = false; // From here on, a new change has to be saved again.
       const mine = here();
-      const theirs = data ? open(data) : {};
-      const merged = data ? merge(readBase() || {}, mine, theirs, 'mine') : mine;
-      let written = number;
-      if (!data || !same(merged, theirs)) written = await invoke('shared_write', { data: close(merged), after: number });
-      saveBase(mine); // The file has all of it now.
+      const { data: merged, theirs, file: next } = file.data
+        ? mergeFile(readBase(), mine, file)
+        : { data: mine, file: { ...close(mine), [TIMES]: '{}' } };
+      let written = file.changed;
+      if (!theirs || !same(merged, theirs)) {
+        written = await invoke('shared_write', { data: next, after: file.changed });
+        // Both can write in the same moment, and then one save is gone. The next try needs the old base to know what
+        // was changed here.
+        const before = localStorage.getItem(BASE);
+        saveBase(mine);
+        await new Promise((done) => setTimeout(done, 200));
+        if ((await invoke('shared_changed')) !== written) {
+          if (before) setItem.call(localStorage, BASE, before);
+          else removeItem.call(localStorage, BASE);
+          throw 'newer';
+        }
+      } else saveBase(mine); // The file has all of it.
       seen = 0;
       if (dirty) return; // Changed in the meantime. The next one merges that with what was just written.
       if (same(shows(merged), shows(mine))) {
-        put(merged, [...names(mine, merged)].filter((name) => QUIET.has(name)));
+        put(merged, [...names(mine, merged)].filter((name) => QUIET.has(name) && name !== SALES)); // The page remembers its own sales.
         saveBase(here());
         seen = written;
+        if (!same(mine[PROFILE], merged[PROFILE])) dispatchEvent(new Event('planner-profile'));
       } else if (!inUse()) {
         leaving = true;
         put(merged, names(mine, merged));
@@ -222,9 +320,9 @@
       if (error !== 'newer') console.error('Shared progress:', error); // The other one was faster: once more.
     } finally {
       busy = false;
-      if (dirty) {
+      if (dirty || again) {
         clearTimeout(timer);
-        timer = setTimeout(sync, 1000);
+        timer = setTimeout(sync, again ? 100 : 1000);
       }
     }
   }
@@ -233,5 +331,5 @@
   setInterval(sync, 3000);
   addEventListener('focus', sync);
   document.addEventListener('visibilitychange', sync);
-  window.__TAURI__.event.listen('shared-changed', sync); // The mod looks at the file itself, also while playing.
+  window.__TAURI__.event.listen('shared-changed', sync); // Both programs watch the file, so this comes right after a save.
 })();

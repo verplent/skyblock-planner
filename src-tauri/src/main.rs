@@ -87,6 +87,7 @@ fn main() {
             app.manage(timer::Timer::default());
             app.manage(notifications::Notes::default());
             window::open(app.handle())?;
+            shared::watch(app.handle());
             updater::check_in_background(app.handle());
             Ok(())
         })

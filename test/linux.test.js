@@ -154,6 +154,29 @@ test('it shares the progress with the planner mod in Minecraft, in both directio
   await app.close();
 });
 
+test('its progress from before the sync is not replaced by a nearly empty one of the game', async (t) => {
+  const profile = path.join(work, 'first-sync');
+  const file = path.join(profile, 'shared-progress.json');
+  let app = await launch(t, profile);
+  await app.run(() => {
+    Object.assign(state, { pins: ['Titanium Drill DR-X555', "Divan's Drill"], note: 'mine' });
+    save();
+  });
+  await until('the pins in the file', async () => fs.readFileSync(file, 'utf8').includes("Divan's Drill"));
+  await app.run(() => { for (const name of Object.keys(localStorage)) if (name.startsWith('planner-shared-')) localStorage.removeItem(name); });
+  await app.close();
+  const game = { selected: "Divan's Drill", checks: {}, finished: {}, pins: [], values: ['HYPERION'] };
+  fs.writeFileSync(file, JSON.stringify({ changed: Date.now() + 1000, by: 'game', data: { 'verplent-mining-planner-v2': JSON.stringify(game) } }));
+  app = await launch(t, profile);
+  assert.deepEqual(await app.run(() => [state.pins, state.note, state.values]), [['Titanium Drill DR-X555', "Divan's Drill"], 'mine', ['HYPERION']]);
+  await until('both in the file', async () => {
+    const { by, data } = JSON.parse(fs.readFileSync(file));
+    const saved = JSON.parse(data['verplent-mining-planner-v2']);
+    return by === 'app' && saved.pins.length === 2 && saved.values.join() === 'HYPERION';
+  });
+  await app.close();
+});
+
 test('Glass, the timer and the pop-ups work', async (t) => {
   const profile = path.join(work, 'windows');
   const app = await launch(t, profile);

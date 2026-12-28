@@ -1,13 +1,13 @@
 // The progress shared with the planner mod in Minecraft. src/js/shared-progress.js keeps what the pages save
 // (localStorage) in this file, and the mod reads and writes the same file when it finds the app's folder
 // (SharedProgress.java of the mod). The pages merge what both have changed.
-use crate::Folder;
+use crate::{window, Folder};
 use serde_json::{json, Map, Value};
 use std::{
-    fs,
-    time::{SystemTime, UNIX_EPOCH},
+    fs, thread,
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
-use tauri::State;
+use tauri::{AppHandle, Emitter, Manager, State};
 
 pub const FILE: &str = "shared-progress.json";
 
@@ -31,6 +31,24 @@ pub fn write(folder: &Folder, data: Map<String, Value>, by: &str) -> Result<u64,
         error.to_string()
     })?;
     Ok(changed)
+}
+
+/// Tells the planner right away when the game has saved.
+pub fn watch(app: &AppHandle) {
+    let app = app.clone();
+    thread::spawn(move || {
+        let file = app.state::<Folder>().file(FILE);
+        let modified = || fs::metadata(&file).and_then(|file| file.modified()).ok();
+        let mut last = modified();
+        loop {
+            thread::sleep(Duration::from_millis(250));
+            let now = modified();
+            if now != last {
+                last = now;
+                let _ = app.emit_to(window::LABEL, "shared-changed", ());
+            }
+        }
+    });
 }
 
 /// Fails with "newer" if the file is not the save anymore that the page has merged its own changes with.

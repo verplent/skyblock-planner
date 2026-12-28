@@ -354,6 +354,13 @@ const profileSync = (() => {
       if (Date.now() - tried > STALE) sync();
     });
     document.getElementById('settings').addEventListener('toggle', drawSettings);
+    // The planner mod, or the app, has loaded the player (js/shared-progress.js).
+    addEventListener('planner-profile', () => {
+      try {
+        data = JSON.parse(localStorage.getItem(SAVED));
+      } catch {}
+      show();
+    });
   }
 
   return {

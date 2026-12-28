@@ -39,6 +39,13 @@ Type your Minecraft name under **Your player** in the settings menu. The planner
 - Gemstones and reforges on your gear still have to be ticked by hand, and items in the museum don’t count as items you have.
 - The game only shares your items if the API settings in the SkyBlock menu are on. Hypixel can take a few minutes to publish a change.
 
+## The planner in Minecraft
+
+With the [planner mod](https://github.com/verplent/skyplanermod), the app and the game keep everything in one small database on your PC, the file `shared-progress.json` in the app's folder. A change in one shows up in the other about a second later, or as soon as you stop using that window.
+
+- Each value comes from the side that changed it. If both did, the newest change wins. The first time, both are combined, and the side with more saved wins where they differ.
+- Your API key is not in it, so enter it in both.
+
 ## Forge
 
 The overview shows what is in your forge once your player is saved: every item, how long it still takes and what is ready to collect. A pop-up tells you when an item is done, and you can turn it off under **Notifications**. Pinned recipes and ingredients say when one of them is being forged.
