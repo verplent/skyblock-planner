@@ -128,11 +128,17 @@ test('the next start also installs a change of the app itself, and the planner c
   await expect.poll(() => Boolean(planner()), { timeout: 30_000 }).toBe(true);
   await planner().waitForLoadState('load');
   expect(await planner().evaluate(() => state.pins)).toEqual(pins);
-  // This is still the same version, as if the installer had been stopped. It must not go in circles.
-  await expect(status(planner())).toContainText(`Version ${NEW} could not be installed by itself.`, { timeout: 60_000 });
   const gone = new Promise((done) => browser.once('disconnected', done));
   await planner().evaluate(() => window.plannerWindow.close()).catch(() => {});
   await gone;
+
+  // This is still the same version, as if the installer had been stopped. The next start must not run it again. The
+  // installer starts the planner without PLANNER_UPDATE_URL, so that one may have downloaded something from GitHub.
+  const updates = path.join(profile, 'updates');
+  await expect(() => fs.rmSync(updates, { recursive: true, force: true })).toPass({ timeout: 20_000 }); // It can still be closing.
+  fs.mkdirSync(updates);
+  fs.copyFileSync(setup, path.join(updates, `${NEW}.exe`));
+  await expect(status(await start(profile))).toContainText(`Version ${NEW} could not be installed by itself.`, { timeout: 60_000 });
 });
 
 test('the setting switches to the newest Actions build, and back to the latest release', async ({}, info) => {
