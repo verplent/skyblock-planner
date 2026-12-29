@@ -1,4 +1,4 @@
-// Adds the AppImage to the update.json of a build, so that the update button also works for it.
+// Adds the AppImage to the update.json of a build, so that it also updates itself.
 // Usage: node scripts/add-appimage.js <update.json> <AppImage>
 const fs = require('node:fs');
 const path = require('node:path');

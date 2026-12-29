@@ -19,7 +19,6 @@
 
   window.plannerUpdates = {
     state: () => invoke('update_state'),
-    install: () => invoke('update_install'),
     useActions: (actions) => invoke('update_channel', { channel: actions ? 'actions' : 'releases' }),
     onChange: (listener) => on('update-state', listener),
   };

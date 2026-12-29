@@ -68,7 +68,6 @@ fn main() {
             timer::timer_open,
             timer::timer_toggle,
             updater::update_state,
-            updater::update_install,
             updater::update_channel,
             window::window_glass,
             window::window_minimize,
@@ -82,7 +81,11 @@ fn main() {
             fs::create_dir_all(&folder.0)?;
             app.manage(import::start(&folder, old));
             app.manage(key::Key::default());
-            app.manage(updater::start(&folder, app.package_info().version.to_string()));
+            let installed = app.package_info().version.to_string();
+            if updater::replace(&folder, &installed) {
+                std::process::exit(0); // Nothing is open yet that would have to be saved.
+            }
+            app.manage(updater::start(&folder, installed));
             app.manage(folder);
             app.manage(timer::Timer::default());
             app.manage(notifications::Notes::default());
