@@ -32,7 +32,6 @@
 <button id="historyForward" class="icon-button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
 </div>
 <div class="top-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg><input id="v7query" class="search" autocomplete="off" aria-label="Search the planner or calculate"><div id="v7matches"></div></div>
-<button id="updateButton" hidden></button>
 <button id="timerButton" class="icon-button" aria-label="Timer overlay" title="Timer overlay" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.5h5"/></svg></button>
 <details id="settings"><summary class="icon-button" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></summary><div class="settings-menu">
 <div id="mySync" hidden></div>
@@ -51,7 +50,8 @@
 <div id="pinsOverlaySettings" hidden><div class="eyebrow">While you play</div>
 <label title="The box at the top left of the game with what your pinned recipes still need"><input type="checkbox" id="pinsOverlay"> Show pinned items on the screen</label></div>
 <div id="updateSettings" hidden><div class="eyebrow">Updates</div>
-<label title="Every build that passes its tests on GitHub, also from changes that are not released yet"><input type="checkbox" id="actionsBuilds"> Update to Actions builds instead of releases</label></div>
+<label title="Every build that passes its tests on GitHub, also from changes that are not released yet"><input type="checkbox" id="actionsBuilds"> Update to Actions builds instead of releases</label>
+<p id="updateStatus" role="status"></p></div>
 <div class="eyebrow">Your progress</div>
 <button id="export">Export backup</button>
 <button id="import">Import backup</button><input id="importFile" type="file" accept=".json" hidden>

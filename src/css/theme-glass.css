@@ -54,6 +54,6 @@ body .top #windowButtons #windowClose:hover{background:#d3333f;border-color:#d33
 [data-mp-theme=glass] :is(.bar,progress,.player-face){background-color:#ffffff29}[data-mp-theme=glass] progress::-webkit-progress-bar{background:none}
 [data-mp-theme=glass] :is(.scroll9 th,.fold9>summary:hover,.task9.moving9,.hotm-loadout:not([aria-pressed=true]),.hotm-node:not(.maxed)){background-color:#ffffff1a}
 [data-mp-theme=glass] .scroll9 thead th{background:rgb(from var(--glass-popup) r g b/max(.96,var(--glass)))}
-[data-mp-theme=glass] :is(.bench26,#finish,.taskform9 button,.v710-apply,.player-main,.update-ready,.recipe-actions button:not(.pin26,.v7-link)){text-shadow:none}
+[data-mp-theme=glass] :is(.bench26,#finish,.taskform9 button,.v710-apply,.player-main,.recipe-actions button:not(.pin26,.v7-link)){text-shadow:none}
 [data-mp-theme=glass] ::placeholder{color:#cbd5e3b3}
 @media(max-width:700px){[data-mp-theme=glass] .side{background:var(--shine),var(--popup)}}

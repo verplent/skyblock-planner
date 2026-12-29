@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawn } = require('node:child_process');
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
@@ -44,50 +44,50 @@ async function start(profile, env = {}) {
   return page;
 }
 
-const button = (page) => page.locator('#updateButton');
+const status = (page) => page.locator('#updateStatus');
 const actionsBuilds = (page) => page.locator('#actionsBuilds');
 const installed = async (page) => (await page.evaluate(() => window.plannerUpdates.state())).current;
+const nextStart = (version) => `The next start runs version ${version}.`;
 
-// Only the pages change, so the window stays and loads the new ones.
-async function clickUpdate(page, text, version) {
-  await expect(button(page)).toHaveText(text, { timeout: 60_000 });
-  await page.evaluate(() => { window.before = true; });
-  await button(page).click();
-  await page.waitForFunction(() => !window.before && document.readyState === 'complete' && window.plannerUpdates, null, { timeout: 60_000 });
-  await expect.poll(() => installed(page)).toBe(version);
-  await expect(button(page)).toHaveText('Up to date');
+// The settings menu has to be open to use what is in it.
+async function chooseActions(page, on) {
+  await page.locator('#settings summary').click();
+  // The page starts with the box empty and ticks it once it knows the setting.
+  await expect(actionsBuilds(page)).toBeChecked({ checked: !on });
+  await expect(actionsBuilds(page)).toBeEnabled({ timeout: 60_000 });
+  await actionsBuilds(page).setChecked(on);
 }
 
-test('the button switches to the new version and keeps the progress', async ({}, info) => {
-  const page = await start(info.outputPath('profile'));
-  expect(await installed(page)).not.toBe(NEW);
-  const pins = await page.evaluate(() => { state.pins = [Object.keys(D)[0]]; save(); return state.pins; });
-  await clickUpdate(page, `Update to ${NEW}`, NEW);
-  await expect(page.locator('#homeView')).toBeVisible();
-  expect(await page.evaluate(() => state.pins)).toEqual(pins);
-});
-
-test('without a click, the next start runs the new version', async ({}, info) => {
+test('the next start runs the new version without a click, and keeps the progress', async ({}, info) => {
   const profile = info.outputPath('profile');
   let page = await start(profile);
-  await expect(button(page)).toHaveText(`Update to ${NEW}`, { timeout: 60_000 });
+  const first = await installed(page);
+  expect(first).not.toBe(NEW);
+  const pins = await page.evaluate(() => { state.pins = [Object.keys(D)[0]]; save(); return state.pins; });
+  await expect(status(page)).toHaveText(nextStart(NEW), { timeout: 60_000 });
+  await expect(page.locator('#updateButton')).toHaveCount(0);
+  expect(await installed(page)).toBe(first); // Nothing changes under the user's hands.
   await app.close();
   page = await start(profile);
   expect(await installed(page)).toBe(NEW);
   await expect(page.locator('#homeView')).toBeVisible();
+  expect(await page.evaluate(() => state.pins)).toEqual(pins);
+  await expect(status(page)).toHaveText(`Version ${NEW} is the newest.`, { timeout: 60_000 });
 });
 
-test('a damaged download is refused, and one click updates once it is fixed', async ({}, info) => {
+test('a damaged download is refused, and a later start updates once it is fixed', async ({}, info) => {
   changes = { sha512: 'wrong' };
   const profile = info.outputPath('profile');
-  const page = await start(profile);
-  await expect(button(page)).toHaveText('Update failed, try again', { timeout: 60_000 });
+  let page = await start(profile);
+  await expect(status(page)).toContainText('did not work', { timeout: 60_000 });
   expect(fs.existsSync(path.join(profile, 'updates', `${NEW}.pages`))).toBe(false);
   changes = {};
-  await clickUpdate(page, 'Update failed, try again', NEW);
+  await app.close();
+  page = await start(profile);
+  await expect(status(page)).toHaveText(nextStart(NEW), { timeout: 60_000 });
 });
 
-test('a version that cannot start is dropped, and a change of the app itself asks for the installer', async ({}, info) => {
+test('a version that cannot start is dropped, and an app that cannot replace itself links to the download', async ({}, info) => {
   changes = { native: 999 };
   const profile = info.outputPath('profile');
   const broken = path.join(profile, 'updates', '98.0.0.pages');
@@ -96,10 +96,11 @@ test('a version that cannot start is dropped, and a change of the app itself ask
   const page = await start(profile);
   expect(await installed(page)).not.toBe('98.0.0');
   expect(fs.existsSync(broken)).toBe(false);
-  await expect(button(page)).toHaveText(`Download ${NEW}`);
+  await expect(status(page)).toContainText(`Version ${NEW} could not be installed by itself.`);
+  await expect(status(page).locator('a')).toHaveAttribute('href', /\/releases\/latest$/);
 });
 
-test('one click also installs a change of the app itself, and the planner comes back', async ({}, info) => {
+test('the next start also installs a change of the app itself, and the planner comes back', async ({}, info) => {
   test.skip(!process.env.PLANNER_EXE, 'Installs the app on this PC');
   test.setTimeout(240_000);
   const bundle = path.join(__dirname, '..', 'src-tauri', 'target', 'release', 'bundle', 'nsis');
@@ -108,13 +109,18 @@ test('one click also installs a change of the app itself, and the planner comes 
   const { installer } = makeUpdate(path.join(feeds[NEW], `SkyBlock-Planner-Update-${NEW}.pages`), NEW, info.outputPath('made'), setup);
   changes = { native: 999, installer: { ...installer, file: 'setup.exe' } };
 
-  const page = await start(info.outputPath('my profile'));
+  const profile = info.outputPath('my profile');
+  const page = await start(profile);
   const pins = await page.evaluate(() => { state.pins = [Object.keys(D)[0]]; save(); return state.pins; });
   const license = path.join(path.dirname(EXE), 'LICENSE');
+  await expect(status(page)).toHaveText(nextStart(NEW), { timeout: 60_000 });
+  await app.close();
   fs.rmSync(license); // Only the installer brings it back.
-  await expect(button(page)).toHaveText(`Update to ${NEW}`, { timeout: 60_000 });
-  await button(page).click();
-  await app.waitForEvent('close');
+  // Not launch(): this one ends at once, and the installer starts the planner again with the same arguments.
+  const first = spawn(EXE, [`--user-data-dir=${profile}`, `--remote-debugging-port=${app.port}`], {
+    env: { ...process.env, PLANNER_UPDATE_URL: url }, stdio: ['ignore', 'inherit', 'inherit'],
+  });
+  await new Promise((done) => first.once('exit', done));
 
   await expect.poll(() => fs.existsSync(license), { timeout: 90_000 }).toBe(true);
   const browser = await connect(app.port);
@@ -122,8 +128,8 @@ test('one click also installs a change of the app itself, and the planner comes 
   await expect.poll(() => Boolean(planner()), { timeout: 30_000 }).toBe(true);
   await planner().waitForLoadState('load');
   expect(await planner().evaluate(() => state.pins)).toEqual(pins);
-  // This is still the same version, as if the installer had been stopped. The button must not go in circles.
-  if ((await planner().evaluate(() => window.plannerUpdates.state())).version === NEW) await expect(button(planner())).toHaveText(`Download ${NEW}`);
+  // This is still the same version, as if the installer had been stopped. It must not go in circles.
+  await expect(status(planner())).toContainText(`Version ${NEW} could not be installed by itself.`, { timeout: 60_000 });
   const gone = new Promise((done) => browser.once('disconnected', done));
   await planner().evaluate(() => window.plannerWindow.close()).catch(() => {});
   await gone;
@@ -131,26 +137,29 @@ test('one click also installs a change of the app itself, and the planner comes 
 
 test('the setting switches to the newest Actions build, and back to the latest release', async ({}, info) => {
   const profile = info.outputPath('profile');
+  const restart = async () => {
+    await app.close();
+    return start(profile);
+  };
   let page = await start(profile);
-  await expect(button(page)).toHaveText(`Update to ${NEW}`, { timeout: 60_000 });
-  await page.locator('#settings summary').click();
-  await expect(actionsBuilds(page)).not.toBeChecked();
-  await actionsBuilds(page).check();
-  await clickUpdate(page, `Update to ${ACTIONS}`, ACTIONS);
-  await expect(actionsBuilds(page)).toBeChecked();
+  await expect(status(page)).toHaveText(nextStart(NEW), { timeout: 60_000 });
+  await chooseActions(page, true);
+  await expect(status(page)).toHaveText(nextStart(ACTIONS), { timeout: 60_000 });
+  page = await restart();
+  expect(await installed(page)).toBe(ACTIONS);
 
-  await page.locator('#settings summary').click();
-  await actionsBuilds(page).uncheck();
-  await clickUpdate(page, `Go back to ${NEW}`, NEW);
+  await chooseActions(page, false);
+  await expect(status(page)).toHaveText(nextStart(NEW), { timeout: 60_000 });
+  page = await restart();
+  expect(await installed(page)).toBe(NEW);
 
   // It stays on the release, and can still change to the Actions build again.
-  await app.close();
-  page = await start(profile);
+  page = await restart();
   expect(await installed(page)).toBe(NEW);
-  await page.locator('#settings summary').click();
-  await expect(actionsBuilds(page)).toBeEnabled();
-  await actionsBuilds(page).check();
-  await clickUpdate(page, `Update to ${ACTIONS}`, ACTIONS);
+  await chooseActions(page, true);
+  await expect(status(page)).toHaveText(nextStart(ACTIONS), { timeout: 60_000 });
+  page = await restart();
+  expect(await installed(page)).toBe(ACTIONS);
 });
 
 test('going back works when the latest release is the installed version', async ({}, info) => {
@@ -158,16 +167,14 @@ test('going back works when the latest release is the installed version', async 
   let page = await start(profile);
   const first = await installed(page);
   changes = { version: first };
-  await expect(button(page)).toHaveText(`Update to ${NEW}`, { timeout: 60_000 });
-  await page.locator('#settings summary').click();
-  await actionsBuilds(page).check();
-  await clickUpdate(page, `Update to ${ACTIONS}`, ACTIONS);
-  await page.locator('#settings summary').click();
-  // The page starts with the box empty and ticks it once it knows the setting.
-  await expect(actionsBuilds(page)).toBeChecked();
-  await expect(actionsBuilds(page)).toBeEnabled();
-  await actionsBuilds(page).uncheck();
-  await clickUpdate(page, `Go back to ${first}`, first);
+  await expect(status(page)).toHaveText(nextStart(NEW), { timeout: 60_000 });
+  await chooseActions(page, true);
+  await expect(status(page)).toHaveText(nextStart(ACTIONS), { timeout: 60_000 });
+  await app.close();
+  page = await start(profile);
+  expect(await installed(page)).toBe(ACTIONS);
+  await chooseActions(page, false);
+  await expect(status(page)).toHaveText(nextStart(first), { timeout: 60_000 });
   await app.close();
   page = await start(profile);
   expect(await installed(page)).toBe(first);

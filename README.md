@@ -13,11 +13,11 @@ A Hypixel SkyBlock planner for Windows 11: recipes, skills, Slayers, dungeons, H
 
 ## Updates
 
-The app looks for a new version each time it starts and downloads it in the background. Click **Update to …** at the top right to switch right away, or just carry on: the next start runs the new version. The button also checks for updates whenever you click it. Your progress stays. The version number is in the title bar.
+The app updates itself. It looks for a new version when it starts and every 15 minutes while it is open, and downloads it in the background. The next start runs it, so closing and opening the planner is all it takes. Your progress stays. The version number is in the title bar, and **Updates** in the settings menu says if a new one is waiting.
 
 To get changes before they are released, turn on **Update to Actions builds instead of releases** in the settings menu. The app then follows the newest build of this repository's own branches that passed its tests in [GitHub Actions](https://github.com/verplent/skyblock-planner/actions), which can contain unfinished work. Builds of pull requests from forks are never offered. Turn it off to go back to the latest release.
 
-A rare update changes the app itself and not only its pages. The button then also runs the installer, and the planner closes and starts again by itself. If something on your PC stops the installer, the button says **Download …** afterwards and opens the download page. On Linux the button replaces the AppImage in the same way. Versions up to 9.0.95 can't do that yet: run `install-linux.sh` once more there.
+A rare update changes the app itself and not only its pages. The next start then first runs the installer, or replaces the AppImage on Linux, which takes a few seconds, and the planner opens by itself afterwards. If something on your PC stops that, the settings menu links to the download. Versions up to 9.0.120 still have an update button: click it one last time there. On Linux, versions up to 9.0.95 need `install-linux.sh` once more.
 
 **Coming from version 9.0?** Those versions ran on Electron. Install the latest release once by hand. It replaces the old app and takes over your progress, settings and API key at its first start. On Linux it takes over the progress and settings, and the API key has to be entered again.
 
@@ -136,7 +136,7 @@ On Linux, `xvfb-run -a dbus-run-session npm run test:linux` starts and uses the 
 
 Every change that reaches `main` is built, tested on Windows and published as a new release, which installed apps then pick up. The last part of the version number goes up by itself. Change the first two parts in `package.json`.
 
-Installed apps only load new pages (`src`), without an installer. If you change `src-tauri` in a way that the pages depend on, or that users need, raise `native` in `package.json` by one. The update button then runs the installer on Windows, and replaces the AppImage on Linux.
+Installed apps only load new pages (`src`), without an installer. If you change `src-tauri` in a way that the pages depend on, or that users need, raise `native` in `package.json` by one. The next start then runs the installer on Windows, and replaces the AppImage on Linux.
 
 ## License
 

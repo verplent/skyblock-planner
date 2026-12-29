@@ -66,6 +66,11 @@ async function launch(t, profile, env = {}, exe = EXE) {
   return app;
 }
 
+// Without the driver, for a start that ends at once because a new version of the app takes over.
+function start(exe, profile, env) {
+  spawn(exe, [`--user-data-dir=${profile}`], { env: { ...process.env, ...env }, stdio: 'ignore', detached: true }).unref();
+}
+
 test('takes over the progress of the old app, and keeps its own', async (t) => {
   const profile = path.join(work, 'import');
   const old = { PLANNER_OLD_DATA: path.join(__dirname, 'electron-profile') };
@@ -250,7 +255,7 @@ test('the overview shows what is in the forge', async (t) => {
   await app.close();
 });
 
-test('one click updates the pages, and also the app itself', async (t) => {
+test('the next start runs new pages, and also a new version of the app itself', async (t) => {
   const appimage = EXE.endsWith('.AppImage');
   const NEW = '99.0.0';
   const feed = path.join(work, 'feed');
@@ -269,16 +274,16 @@ test('one click updates the pages, and also the app itself', async (t) => {
   const env = { PLANNER_UPDATE_URL: `http://127.0.0.1:${server.address().port}/` };
 
   let app = await launch(t, path.join(work, 'update'), env);
-  await app.text('#updateButton', `Update to ${NEW}`);
-  await app.click('#updateButton');
-  await app.until((version) => plannerUpdates.state().then((state) => state.current === version), NEW);
-  await app.text('#updateButton', 'Up to date');
+  await app.text('#updateStatus', `The next start runs version ${NEW}.`);
+  await app.close();
+  app = await launch(t, path.join(work, 'update'), env);
+  await app.text('#updateStatus', `Version ${NEW} is the newest.`);
   await app.close();
 
   changes = { native: 999 };
   if (!appimage) {
     app = await launch(t, path.join(work, 'native'), env);
-    await app.text('#updateButton', `Download ${NEW}`);
+    await app.text('#updateStatus', `Version ${NEW} could not be installed by itself.`);
     return app.close();
   }
   // An AppImage replaces itself. The new one has one more byte at its end, so that it can be told apart.
@@ -289,8 +294,10 @@ test('one click updates the pages, and also the app itself', async (t) => {
   changes.appimage = describeFile('new.AppImage', next);
   const profile = path.join(work, 'native');
   app = await launch(t, profile, env, own);
-  await app.text('#updateButton', `Update to ${NEW}`);
-  await app.click('#updateButton');
+  await app.text('#updateStatus', `The next start runs version ${NEW}.`);
+  assert.equal(fs.statSync(own).size, next.length - 1, 'The app was replaced while it was open');
+  await app.close();
+  start(own, profile, env);
   await until('the new AppImage', async () => fs.statSync(own).size === next.length, 60_000);
   // The new one starts by itself, with the same profile.
   const running = () => fs.readdirSync('/proc').filter((id) => /^\d+$/.test(id)).filter((id) => {
@@ -300,7 +307,6 @@ test('one click updates the pages, and also the app itself', async (t) => {
       return false;
     }
   });
-  await until('the old app to end', async () => !(await app.windows().catch(() => [])).length);
   await until('the new app', async () => running().length);
   await wait(3000);
   assert.ok(running().length, 'The new app did not stay open');
@@ -312,7 +318,7 @@ test('installed by install-linux.sh, it runs on the system WebKit, also after an
   const apps = path.join(home, 'Applications');
   const appimage = path.join(apps, 'SkyBlock-Planner.AppImage');
   const program = path.join(apps, 'SkyBlock-Planner', 'sky-block-planner');
-  const start = path.join(apps, 'SkyBlock-Planner', 'start');
+  const launcher = path.join(apps, 'SkyBlock-Planner', 'start');
   const NEW = '99.0.1';
   const feed = path.join(work, 'feed-system');
   const next = Buffer.concat([fs.readFileSync(EXE), Buffer.from('!')]); // One more byte, so that it can be told apart.
@@ -343,7 +349,7 @@ test('installed by install-linux.sh, it runs on the system WebKit, also after an
   });
   assert.equal(await new Promise((done) => installer.once('exit', done)), 0);
   const entry = fs.readFileSync(path.join(home, '.local', 'share', 'applications', 'skyblock-planner.desktop'), 'utf8');
-  assert.ok(entry.includes(`Exec="${start}" %U`), entry);
+  assert.ok(entry.includes(`Exec="${launcher}" %U`), entry);
 
   const profile = path.join(work, 'system');
   // The planner processes of this profile that run the program on the system's WebKit, and not on the AppImage's.
@@ -368,12 +374,12 @@ test('installed by install-linux.sh, it runs on the system WebKit, also after an
     server.closeAllConnections();
     server.close();
   });
-  const app = await launch(t, profile, { PLANNER_UPDATE_URL: `${address}/` }, start);
+  const app = await launch(t, profile, { PLANNER_UPDATE_URL: `${address}/` }, launcher);
   assert.ok(onSystem().length, 'The app does not run on the system WebKit');
-  await app.text('#updateButton', `Update to ${NEW}`);
-  await app.click('#updateButton');
+  await app.text('#updateStatus', `The next start runs version ${NEW}.`);
+  await app.close();
+  start(launcher, profile, { PLANNER_UPDATE_URL: `${address}/` });
   await until('the new AppImage', async () => fs.statSync(appimage).size === next.length, 60_000);
-  await until('the old app to end', async () => !(await app.windows().catch(() => [])).length);
   // The new one starts by itself through the start file, which takes the new program out of the AppImage.
   await until('the new app on the system WebKit', async () => onSystem().length, 60_000);
   await wait(3000);
