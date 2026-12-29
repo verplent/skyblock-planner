@@ -364,7 +364,8 @@ test('the forge shows what is in it, how long it takes, and when it is done', as
   await elect([]);
   await page.evaluate(() => {
     window.popups = [];
-    plannerNotifications.show = async (notes) => { window.popups.push(...notes); };
+    // An event that starts soon has a pop-up too, and at some times of the day there is one.
+    plannerNotifications.show = async (notes) => { window.popups.push(...notes.filter(({ text }) => text.includes('forge'))); };
     state.notifications = { on: true, events: {} };
     togglePin('Refined Diamond');
   });
