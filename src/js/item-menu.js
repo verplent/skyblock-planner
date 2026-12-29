@@ -90,11 +90,11 @@
     if (menu.hidden) return;
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     if (event.key === 'Escape') close(true);
-    else if (event.key === 'Tab') close();
+    else if (event.key === 'Tab' || (event.key !== ' ' && event.key.length === 1)) close(); // Letters go to the search bar.
     else if (step) {
       const buttons = [...menu.querySelectorAll('button')];
       buttons[(buttons.indexOf(document.activeElement) + step + buttons.length) % buttons.length].focus();
     } else return;
-    if (event.key !== 'Tab') event.preventDefault();
+    if (event.key.length > 1 && event.key !== 'Tab') event.preventDefault();
   });
 })();

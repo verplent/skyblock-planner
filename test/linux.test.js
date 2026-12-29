@@ -54,6 +54,10 @@ async function launch(t, profile, env = {}, exe = EXE) {
       found?.click();
       return Boolean(found);
     }, selector, text),
+    // Real key presses, wherever the focus is. Keys given together are held down together.
+    press: (...keys) => send('POST', `${session}/actions`, {
+      actions: [{ type: 'key', id: 'keyboard', actions: [...keys.map((value) => ({ type: 'keyDown', value })), ...keys.reverse().map((value) => ({ type: 'keyUp', value }))] }],
+    }),
     text: (selector, text) => app.until((selector, text) => document.querySelector(selector)?.textContent.includes(text), selector, text),
     // Closes it like its close button does, so that everything is saved.
     close: async () => {
@@ -115,6 +119,34 @@ test('every page opens without errors, and the icons load', async (t) => {
   await app.text('#v7matches', 'Hyperion');
   await app.until(() => [...document.querySelectorAll('#v7matches img')].some((image) => image.complete && image.naturalWidth));
   assert.deepEqual(await app.run(() => errors), []);
+  await app.close();
+});
+
+test('typing anywhere and Ctrl + F open the search', async (t) => {
+  const app = await launch(t, path.join(work, 'typing'));
+  const query = () => app.run(() => [document.activeElement.id, document.getElementById('v7query').value]);
+  await app.run(() => document.activeElement.blur());
+  for (const key of 'hyp') await app.press(key);
+  await app.text('#v7matches', 'Hyperion');
+  assert.deepEqual(await query(), ['v7query', 'hyp']);
+
+  // A new word replaces the old one, and the settings make room for it.
+  await app.run(() => { document.activeElement.blur(); document.getElementById('settings').open = true; });
+  for (const key of 'dr') await app.press(key);
+  assert.deepEqual(await query(), ['v7query', 'dr']);
+  assert.equal(await app.run(() => document.getElementById('settings').open), false);
+
+  await app.run(() => document.activeElement.blur());
+  await app.press('\uE009', 'f');
+  assert.deepEqual(await query(), ['v7query', 'dr']);
+  await app.press('a');
+  assert.deepEqual(await query(), ['v7query', 'a']);
+
+  // Other text boxes keep what is typed into them.
+  await app.run(() => { document.getElementById('v7query').value = ''; document.getElementById('settings').open = true; document.querySelector('#settings input[type=text], #settings input:not([type])').focus(); });
+  await app.press('b');
+  assert.equal(await app.run(() => document.getElementById('v7query').value), '');
+  assert.equal(await app.run(() => document.activeElement.value), 'b');
   await app.close();
 });
 

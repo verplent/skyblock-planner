@@ -46,6 +46,10 @@ The overview shows what is in your forge once your player is saved: every item, 
 - Hypixel only says when an item was started. The end is worked out from its forge time, your Quick Forge level and Cole's Molten Forge.
 - An item you start or collect shows up after the next sync, and Hypixel can take a few minutes too.
 
+## Search
+
+Just start typing anywhere in the planner, and it goes to the search bar at the top. **Ctrl + F** opens the search bar too. A new word replaces the old search. Other text boxes keep what you type into them.
+
 ## Calculator
 
 Type a calculation into the search bar at the top, like `64 * 1.5k`, and the result shows right below it. **Enter** copies it and keeps it in the bar, so you can go on with it.
