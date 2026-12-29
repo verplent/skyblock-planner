@@ -23,7 +23,7 @@ test('typing anywhere and Ctrl + F open the search', async ({}, info) => {
   await expect(query).toHaveValue('drill');
   await expect(page.locator('#settings')).not.toHaveAttribute('open');
 
-  await page.evaluate(() => v7Detail('Titanium Drill DR-X555'));
+  await page.evaluate(() => { v7Dialog.classList.remove('hidden'); });
   await expect(page.locator('.v7-detail')).toBeVisible();
   await page.keyboard.press('Control+f');
   await expect(page.locator('.v7-detail')).toBeHidden();
