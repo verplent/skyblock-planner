@@ -127,6 +127,7 @@ Open **Notifications** in the settings menu to get a pop-up before an event star
 | `src/index.html`, `src/css`, `src/js` | The planner's page, styles and code |
 | `src/data` | Recipes, items, mobs and guides |
 | `src/icons` | The item icons. The files in `src/data` name them. Keep new ones here too, because icons inside the data files make the app start slowly |
+| `src/images` | The textures of the dye planner: armor, blocks and heads |
 | `server` | The optional server that loads players without a key on every PC. It is not part of the app |
 | `src-tauri` | The app itself, in Rust with [Tauri](https://tauri.app): its window (`window.rs`), the timer overlay (`timer.rs`), the event pop-ups (`notifications.rs`), the connection to Hypixel (`players.rs`, `key.rs`), the updater (`updater.rs`, `pages.rs`) and what it takes over from version 9.0 (`import.rs`) |
 | `players-worker` | Reads a player's profile and works out the networth. `npm run bundle` makes one file for the page from it |

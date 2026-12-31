@@ -1,5 +1,5 @@
 // Every armor piece in Hypixel's item list, with the look the game gives it. A look is a leather color, a material, a
-// block, or the number of a head in icons/dye-heads.png. Sources: licenses/README.md.
+// block, or the number of a head in images/dye-heads.png. Sources: licenses/README.md.
 window.DYE_DATA = {
   // Set, then helmet, chestplate, leggings and boots as [id, name, look, rarity], or null.
   sets: [

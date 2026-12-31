@@ -1,11 +1,11 @@
 // Draws a player who wears armor, pixel for pixel like the game does. It is a small renderer of its own, so it looks the
 // same everywhere the planner runs, also where WebGL is missing.
 window.dyeModel = (() => {
-  // icons/dye-armor.png: the armor textures, one material per row, then the player's skin and the blocks.
+  // images/dye-armor.png: the armor textures, one material per row, then the player's skin and the blocks.
   const ROWS = ['leather', 'overlay', 'chainmail', 'iron', 'gold', 'diamond', 'copper', 'netherite'];
   const BLOCKS = ['sponge', 'clay', 'glass', 'leaves', 'ice', 'emerald', 'hay', 'hayTop', 'lantern', 'carpet'];
   const SKIN = [0, 256];
-  const HEADS_PER_ROW = 8; // In icons/dye-heads.png, 64 × 16 each.
+  const HEADS_PER_ROW = 8; // In images/dye-heads.png, 64 × 16 each.
   let armor;
   let heads;
 
@@ -21,7 +21,7 @@ window.dyeModel = (() => {
     return context.getImageData(0, 0, image.width, image.height);
   }
 
-  const ready = Promise.all([pixels('/icons/dye-armor.png'), pixels('/icons/dye-heads.png')]).then((all) => { [armor, heads] = all; });
+  const ready = Promise.all([pixels('/images/dye-armor.png'), pixels('/images/dye-heads.png')]).then((all) => { [armor, heads] = all; });
 
   const rgb = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
 
