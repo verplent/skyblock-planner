@@ -102,6 +102,23 @@ test('the Catacombs page lists the level every floor needs', async (t) => {
   await app.close();
 });
 
+test('the dye planner draws real armor and dyes it', async (t) => {
+  const app = await launch(t, path.join(work, 'dye'));
+  await app.run(() => { v7Go('dye'); });
+  await app.click('.dp-set', 'Wise Dragon Armor');
+  await app.click('.dp-choose button', 'Dyes');
+  await app.click('.dp-dye', 'Sangria Dye');
+  await app.text('.dp-slot:last-child', 'Wise Dragon BootsSangria Dye');
+  // The boots are at the bottom of the picture, in the middle.
+  await app.until(() => {
+    const canvas = document.querySelector('.dp-canvas');
+    if (canvas.width < 400) return false;
+    const [red, green, blue] = canvas.getContext('2d').getImageData(canvas.width / 2, Math.round(canvas.height * 0.88), 1, 1).data;
+    return red > 90 && green < 40 && blue < 40;
+  });
+  await app.close();
+});
+
 test('every page opens without errors, and the icons load', async (t) => {
   const app = await launch(t, path.join(work, 'pages'));
   await app.run(() => {

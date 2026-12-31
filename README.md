@@ -86,6 +86,15 @@ Right-click any item in the planner and choose **Track value**. The tracker show
 
 **Kat pet care** in the sidebar lists what Kat needs to upgrade each pet, with the pet's stats at level 1 and level 100 and its bonus effects. The page of a pet shows the same for that pet.
 
+## Dye planner
+
+**Dye Planner**, under **Trails** in the sidebar, shows every armor piece of the game on a player you can turn, in its real colors and textures, and every dye on it.
+
+- With **All pieces** selected, a click wears a whole set or dyes everything. Select a slot to mix pieces of different sets or to dye only one.
+- Only leather and metal armor takes a dye, like in the game. Dyed metal armor is shown as dyed leather.
+- Animated dyes run through all their colors. The wiki doesn't list them for Black Opal, Jerry, Snowflake, Spooky and Sunflower Dye, so the steps between their known colors are estimated.
+- Only helmet skins whose texture Hypixel publishes are in it.
+
 ## Timer overlay
 
 The clock button at the top right opens a small timer that stays on top of the game. Scroll over the hours, minutes or seconds to change them, also while the timer runs. Drag it by the dots on its left edge.
