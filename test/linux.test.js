@@ -102,6 +102,36 @@ test('the Catacombs page lists the level every floor needs', async (t) => {
   await app.close();
 });
 
+test('nothing moves while the user is in another program', async (t) => {
+  const app = await launch(t, path.join(work, 'rest'));
+  await app.run(() => { page = 'recipe'; state.selected = "Divan's Drill"; render(); });
+  const focus = async (on) => { // As window.rs tells it.
+    await app.run((on) => { __TAURI__.event.emit('window-focused', on); }, on);
+    await app.until((on) => plannerRest.on() === !on, on);
+  };
+  const glint = () => app.run(() => document.getAnimations().find((one) => one.animationName === 'shine26')?.currentTime);
+  const moves = async () => {
+    const before = await glint();
+    await wait(500);
+    return (await glint()) !== before;
+  };
+  await focus(true);
+  // The drill in the sidebar is an animated picture. It only loads once it can be seen.
+  await app.until(() => {
+    const picture = document.querySelector('#sidebar img[src$=".gif"]');
+    for (let list = picture; (list = list?.parentElement?.closest('details')); ) list.open = true;
+    picture?.scrollIntoView({ block: 'center' });
+    return picture?.complete && picture.naturalWidth > 0;
+  });
+  assert.equal(await moves(), true);
+  await focus(false);
+  assert.equal(await moves(), false);
+  await app.until(() => !document.querySelector('#sidebar img[src$=".gif"]'));
+  await focus(true);
+  await app.until(() => Boolean(document.querySelector('#sidebar img[src$=".gif"]')));
+  await app.close();
+});
+
 test('the dye planner draws real armor and dyes it', async (t) => {
   const app = await launch(t, path.join(work, 'dye'));
   await app.run(() => { v7Go('dye'); });

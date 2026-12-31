@@ -83,7 +83,8 @@ const forgeSlots = (() => {
     line.append(itemLibrary.pic(item.id), text);
     line.refresh = (now) => {
       const ready = item.end !== null && item.end <= now;
-      when.textContent = status(item, now);
+      const text = status(item, now);
+      if (when.textContent !== text) when.textContent = text; // Any change makes the page look through itself again.
       line.classList.toggle('forge-ready', ready);
       bar.hidden = ready || item.end === null;
       part.style.width = `${Math.max(0, Math.min(100, ((now - item.start) / (item.end - item.start)) * 100))}%`;
@@ -130,7 +131,7 @@ const forgeSlots = (() => {
   let ticks = 0;
   setInterval(() => {
     const now = Date.now();
-    if (page === 'home') for (const line of rows) line.refresh(now);
+    if (page === 'home' && !document.hidden) for (const line of rows) line.refresh(now);
     if (++ticks % 10) return;
     // The mayor changes the times, so the rows are made again once a new one is known.
     const before = molten;

@@ -1,6 +1,6 @@
 // The planner's own window. It can always be see-through, but only the Glass theme makes use of that:
 // the other themes draw their own background and keep the title bar of Windows.
-use crate::{argument, pages, updater::Updater, Folder};
+use crate::{argument, pages, timer, updater::Updater, Folder};
 use serde_json::json;
 use tauri::{webview::NewWindowResponse, window::Color, AppHandle, Emitter, Manager, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
@@ -57,6 +57,7 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
             if load.event() == tauri::webview::PageLoadEvent::Finished {
                 let _ = window.show();
                 report(window.app_handle());
+                timer::report_away(window.app_handle());
             }
         })
         .build()?;
@@ -100,6 +101,26 @@ pub fn save_memory(app: &AppHandle, on: bool) {
 
 #[cfg(not(windows))]
 pub fn save_memory(_: &AppHandle, _: bool) {}
+
+/// WebView2 goes on drawing a minimized window unless it is told that nobody sees it. The page keeps running.
+#[cfg(windows)]
+pub fn draw_if_visible(app: &AppHandle) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static HIDDEN: AtomicBool = AtomicBool::new(false);
+    let Some(window) = planner(app) else { return };
+    let hidden = window.is_minimized().unwrap_or(false);
+    if HIDDEN.swap(hidden, Ordering::Relaxed) == hidden {
+        return;
+    }
+    let _ = window.with_webview(move |webview| {
+        if let Err(error) = unsafe { webview.controller().SetIsVisible(!hidden) } {
+            eprintln!("Drawing not changed: {error}");
+        }
+    });
+}
+
+#[cfg(not(windows))]
+pub fn draw_if_visible(_: &AppHandle) {}
 
 #[tauri::command]
 pub fn window_glass(app: AppHandle, window: WebviewWindow, on: bool) {

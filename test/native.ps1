@@ -1,4 +1,4 @@
-# Prints one JSON value. native.ps1 clipboard | window <title> | move <title> x y width height | pixel x y | priorities <pid>
+# Prints one JSON value. native.ps1 clipboard | window <title> | focus <title> | move <title> x y width height | pixel x y | priorities <pid>
 $command = $args[0]
 $rest = @($args | Select-Object -Skip 1)
 Add-Type -AssemblyName System.Windows.Forms
@@ -15,6 +15,11 @@ public static class Win {
   [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr window, ref Rect leftTop);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int how);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, IntPtr extra);
   [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr window, int index);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
 }
@@ -48,6 +53,21 @@ $result = switch ($command) {
       page = @($corner.Left, $corner.Top, $inside.Right, $inside.Bottom)
       workArea = @($area.X, $area.Y, $area.Width, $area.Height)
     }
+  }
+  'focus' {
+    $window = Find $rest[0]
+    if ([Win]::IsIconic($window)) { [void][Win]::ShowWindow($window, 9) }
+    [void][Win]::SetForegroundWindow($window)
+    Start-Sleep -Milliseconds 300
+    if ([Win]::GetForegroundWindow() -ne $window) {
+      # Windows doesn't let every program do that. A click on the title bar always counts.
+      $rect = New-Object Win+Rect
+      [void][Win]::GetWindowRect($window, [ref]$rect)
+      [void][Win]::SetCursorPos([int](($rect.Left + $rect.Right) / 2), $rect.Top + 16)
+      [Win]::mouse_event(6, 0, 0, 0, [IntPtr]::Zero)
+      Start-Sleep -Milliseconds 300
+    }
+    [Win]::GetForegroundWindow() -eq $window
   }
   'move' {
     $x, $y, $width, $height = $rest[1..4]

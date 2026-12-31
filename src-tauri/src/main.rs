@@ -100,8 +100,14 @@ fn main() {
             match (label.as_str(), event) {
                 // The other windows belong to the planner and would otherwise keep the app running.
                 (window::LABEL, WindowEvent::Destroyed) => app.exit(0),
-                (window::LABEL, WindowEvent::Focused(focused)) => window::save_memory(app, !focused),
-                (window::LABEL, WindowEvent::Resized(_)) => window::report(app),
+                (window::LABEL, WindowEvent::Focused(focused)) => {
+                    window::save_memory(app, !focused);
+                    timer::set_away(app, !focused);
+                }
+                (window::LABEL, WindowEvent::Resized(_)) => {
+                    window::draw_if_visible(app);
+                    window::report(app);
+                }
                 (timer::LABEL, WindowEvent::CloseRequested { .. }) => timer::save_position(app),
                 (timer::LABEL, WindowEvent::Destroyed) => timer::closed(app),
                 _ => {}

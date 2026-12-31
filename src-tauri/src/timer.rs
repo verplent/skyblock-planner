@@ -11,6 +11,7 @@ const SIZE: LogicalSize<f64> = LogicalSize::new(268.0, 116.0);
 #[derive(Default)]
 pub struct Timer {
     open: AtomicBool,
+    away: AtomicBool, // The user is in another program, usually the game.
 }
 
 fn position(app: &AppHandle) -> Option<PhysicalPosition<i32>> {
@@ -49,9 +50,7 @@ pub fn save_position(app: &AppHandle) {
 
 pub fn closed(app: &AppHandle) {
     app.state::<Timer>().open.store(false, Ordering::Relaxed);
-    if let Some(planner) = window::planner(app) {
-        prioritize(&planner, false);
-    }
+    prioritize(app);
     report(app);
 }
 
@@ -86,7 +85,7 @@ pub async fn timer_toggle(app: AppHandle) -> Result<(), String> {
                     let _ = window.set_position(at);
                 }
                 let _ = window.show();
-                prioritize(&window, true);
+                prioritize(window.app_handle());
             }
         })
         .build();
@@ -98,18 +97,39 @@ pub async fn timer_toggle(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Windows favours the program in front, so the processes that draw the timer get a higher priority.
+pub fn set_away(app: &AppHandle, away: bool) {
+    if app.state::<Timer>().away.swap(away, Ordering::Relaxed) != away {
+        prioritize(app);
+        report_away(app);
+    }
+}
+
+/// For src/js/rest.js. The window can be in front without its page having the focus, so the page can't tell by itself.
+pub fn report_away(app: &AppHandle) {
+    let _ = app.emit_to(window::LABEL, "window-focused", !app.state::<Timer>().away.load(Ordering::Relaxed));
+}
+
+/// Windows favours the program in front, so the processes that draw the timer get a higher priority. Without the timer,
+/// the planner only takes the time that the game leaves over.
 #[cfg(windows)]
-fn prioritize(window: &tauri::WebviewWindow, high: bool) {
+fn prioritize(app: &AppHandle) {
     use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2Environment8, ICoreWebView2ProcessInfoCollection};
     use windows::{
         core::Interface,
         Win32::{
             Foundation::CloseHandle,
-            System::Threading::{OpenProcess, SetPriorityClass, ABOVE_NORMAL_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS, PROCESS_SET_INFORMATION},
+            System::Threading::{OpenProcess, SetPriorityClass, ABOVE_NORMAL_PRIORITY_CLASS, BELOW_NORMAL_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS, PROCESS_SET_INFORMATION},
         },
     };
-    let class = if high { ABOVE_NORMAL_PRIORITY_CLASS } else { NORMAL_PRIORITY_CLASS };
+    let Some(window) = window::planner(app) else { return };
+    let timer = app.state::<Timer>();
+    let class = if timer.open.load(Ordering::Relaxed) {
+        ABOVE_NORMAL_PRIORITY_CLASS
+    } else if timer.away.load(Ordering::Relaxed) {
+        BELOW_NORMAL_PRIORITY_CLASS
+    } else {
+        NORMAL_PRIORITY_CLASS
+    };
     let _ = window.with_webview(move |webview| unsafe {
         let set = |pid: u32| -> windows::core::Result<()> {
             let process = OpenProcess(PROCESS_SET_INFORMATION, false, pid)?;
@@ -136,4 +156,4 @@ fn prioritize(window: &tauri::WebviewWindow, high: bool) {
 }
 
 #[cfg(not(windows))]
-fn prioritize(_: &tauri::WebviewWindow, _: bool) {}
+fn prioritize(_: &AppHandle) {}
