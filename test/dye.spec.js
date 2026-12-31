@@ -30,7 +30,7 @@ test('Dye planner wears real armor, dyes it and keeps the outfit', async ({}, in
   await page.locator('.dp-choose .search').fill('superior dragon');
   await cards.first().click();
   await expect(slots.nth(3)).toHaveText('Superior Dragon BootsNot dyed');
-  await page.locator('.dp-choose button', { hasText: 'Dyes' }).click();
+  await page.locator('.dp-choose').getByRole('button', { name: 'Dyes', exact: true }).click();
   await expect(page.locator('.dp-dye')).toHaveCount(69);
   const before = await red(page);
   await page.locator('.dp-dye', { hasText: 'Sangria' }).click();
@@ -46,9 +46,16 @@ test('Dye planner wears real armor, dyes it and keeps the outfit', async ({}, in
   await expect(page.locator('.dp-dye').first()).toBeDisabled();
 
   // A helmet skin, and one piece of another set.
-  await page.locator('.dp-skins button', { hasText: 'Baby' }).click();
-  await expect(slots.nth(0)).toContainText('Baby Skin');
-  await page.locator('.dp-choose button', { hasText: 'Armor' }).click();
+  await page.locator('.dp-skins button', { hasText: 'Helmet skins' }).click();
+  await expect(cards.filter({ hasText: 'Superior Dragon Helmet' })).toHaveCount(await cards.count());
+  await cards.filter({ hasText: 'Baby' }).click();
+  await expect(slots.nth(0)).toHaveText('Superior Dragon HelmetBaby Skin');
+  await page.locator('.dp-choose').getByRole('button', { name: 'All', exact: true }).click();
+  await expect(cards).toHaveCount(146);
+  // A skin of another helmet brings its helmet along.
+  await cards.filter({ hasText: 'Hot Head' }).click();
+  await expect(slots.nth(0)).toHaveText('Shadow Assassin HelmetHot Head Skin');
+  await page.locator('.dp-choose').getByRole('button', { name: 'Armor', exact: true }).click();
   await page.locator('.dp-choose .search').fill('glacite helmet');
   await cards.first().click();
   await expect(slots.nth(0)).toContainText('Glacite Helmet');

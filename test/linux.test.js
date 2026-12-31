@@ -116,6 +116,10 @@ test('the dye planner draws real armor and dyes it', async (t) => {
     const [red, green, blue] = canvas.getContext('2d').getImageData(canvas.width / 2, Math.round(canvas.height * 0.88), 1, 1).data;
     return red > 90 && green < 40 && blue < 40;
   });
+  await app.click('.dp-choose button', 'Helmet skins');
+  await app.until(() => document.querySelectorAll('.dp-skin').length === 146);
+  await app.click('.dp-skin', 'Hot Head Skin');
+  await app.text('.dp-slot:nth-child(2)', 'Shadow Assassin HelmetHot Head Skin');
   await app.close();
 });
 

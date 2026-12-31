@@ -93,7 +93,7 @@ Right-click any item in the planner and choose **Track value**. The tracker show
 - With **All pieces** selected, a click wears a whole set or dyes everything. Select a slot to mix pieces of different sets or to dye only one.
 - Only leather and metal armor takes a dye, like in the game. Dyed metal armor is shown as dyed leather.
 - Animated dyes run through all their colors. The wiki doesn't list them for Black Opal, Jerry, Snowflake, Spooky and Sunflower Dye, so the steps between their known colors are estimated.
-- Only helmet skins whose texture Hypixel publishes are in it.
+- All 146 helmet skins are in it. An animated or swappable skin shows one of its looks, and nine skins that nobody had for sale are rebuilt from pictures, so their backs may differ a little from the game.
 
 ## Timer overlay
 
