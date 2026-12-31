@@ -15,14 +15,17 @@ async function withoutPlaywright(app) {
     const { id, result } = JSON.parse(data);
     waiting.get(id)?.(result);
   };
+  const send = (method, params) => new Promise((done, failed) => {
+    if (socket.readyState !== WebSocket.OPEN) failed(new Error('The page is gone'));
+    setTimeout(() => failed(new Error(`No answer to ${method} ${JSON.stringify(params)}`)), 4000);
+    waiting.set(++calls, done);
+    socket.send(JSON.stringify({ id: calls, method, params }));
+  });
+  // Windows on GitHub has its animations turned off, and then the planner shows none either.
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
   return async (code, ...args) => {
     const expression = `(${code})(...${JSON.stringify(args)})`;
-    const result = await new Promise((done, failed) => {
-      if (socket.readyState !== WebSocket.OPEN) failed(new Error('The page is gone'));
-      setTimeout(() => failed(new Error(`No answer to ${code}`)), 4000);
-      waiting.set(++calls, done);
-      socket.send(JSON.stringify({ id: calls, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
-    });
+    const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
     return result.result.value;
   };
