@@ -83,6 +83,7 @@ jobs:
 
       - name: Test the installed app and its updates
         if: ${{ !cancelled() }}
+        timeout-minutes: 25
         run: npx playwright test --trace off
 
       # update.json and the .pages file are what the app downloads.
