@@ -25,7 +25,8 @@
   let selected = ALL;
   let tab = 'armor';
   let kind = 'all';
-  const search = { armor: '', dyes: '' };
+  let fitting = false; // Shows only the skins for the helmet that is worn.
+  const search = { armor: '', skins: '', dyes: '' };
   let yaw = -30;
   let pitch = 12;
   let refresh = () => {}; // Shows a change of the outfit on the open page.
@@ -76,6 +77,15 @@
     });
   }
 
+  // Also puts on a helmet that takes the skin, if the one that is worn doesn't.
+  function wearSkin(skin) {
+    change((slots) => {
+      if (!skin.helmets.includes(slots[0].id)) slots[0] = worn(skin.helmets[0]);
+      slots[0].skin = skin.id;
+      slots[0].dye = '';
+    });
+  }
+
   function paint(dye) {
     change((slots) => slots.forEach((one, slot) => {
       if ((selected === ALL || selected === slot) && (!dye || canDye(one))) one.dye = dye;
@@ -98,12 +108,12 @@
   // Where to look for a picture of one piece.
   const CLOSE = [{ middle: 28.5, height: 15 }, { middle: 18, height: 19 }, { middle: 9, height: 21 }, { middle: 5, height: 14 }];
 
-  function thumb(ids, slot = ALL) {
+  function thumb(ids, slot = ALL, skin = '') {
     const canvas = el('canvas', 'dp-thumb');
     canvas.width = 132;
     canvas.height = 156;
     canvas.setAttribute('aria-hidden', 'true');
-    canvas.show = () => dyeModel.draw(canvas, ids.map((id, i) => id && look(worn(id), i)), slot === ALL ? undefined : { yaw: -30, pitch: 12, ...CLOSE[slot] });
+    canvas.show = () => dyeModel.draw(canvas, ids.map((id, i) => id && look({ ...worn(id), skin }, i)), slot === ALL ? undefined : { yaw: -30, pitch: 12, ...CLOSE[slot] });
     return canvas;
   }
 
@@ -183,12 +193,8 @@
 
       const found = slots[0].id ? skinsFor(slots[0].id) : [];
       extra.hidden = !found.length;
-      extra.replaceChildren(el('span', 'small', 'Helmet skin'), ...[null, ...found].map((skin) => {
-        const on = slots[0].skin === (skin?.id || '');
-        const button = btn(skin ? skin.name : 'None', () => change((now) => { now[0].skin = skin?.id || ''; if (skin) now[0].dye = ''; }), on ? 'active' : '');
-        button.setAttribute('aria-pressed', on);
-        return button;
-      }));
+      extra.replaceChildren(btn(`Helmet skins (${found.length})`, () => { tab = 'skins'; fitting = true; search.skins = ''; refresh(); }));
+      if (slots[0].skin) extra.append(btn('Remove skin', () => change((now) => { now[0].skin = ''; })));
     };
     return { card, fill };
   }
@@ -223,7 +229,22 @@
 
     grid.className = 'dp-armor';
     let cards;
-    if (selected === ALL) {
+    if (tab === 'skins') {
+      const fits = (skin) => skin.helmets.includes(slots[0].id);
+      const names = (skin) => skin.helmets.map((id) => pieces.get(id).name);
+      const all = [...skinById.values()].filter((skin) => has(skin.name, ...names(skin)) && (!fitting || fits(skin)));
+      const shown = [...all.filter(fits), ...all.filter((skin) => !fits(skin))];
+      count.textContent = fitting && !shown.length ? 'No skin fits the helmet you wear.' : `${shown.length} helmet skin${shown.length === 1 ? '' : 's'}. A skin for another helmet puts that helmet on too.`;
+      cards = shown.map((skin) => {
+        const button = card('dp-set dp-skin', slots[0].skin === skin.id, () => wearSkin(skin));
+        const helmet = fits(skin) ? slots[0].id : skin.helmets[0];
+        button.append(thumb([helmet, null, null, null], 0, skin.id));
+        add(button, 'span', '', skin.name);
+        add(button, 'small', '', pieces.get(helmet).name);
+        button.title = `Fits ${names(skin).join(', ')}`;
+        return button;
+      });
+    } else if (selected === ALL) {
       const shown = setOrder.filter((name) => has(name, ...setByName.get(name).map((id) => (id ? pieces.get(id).name : ''))));
       count.textContent = `${shown.length} sets and single pieces. Pick a slot on the left to mix pieces.`;
       cards = shown.map((name) => {
@@ -274,19 +295,26 @@
     const fill = () => {
       tabs.replaceChildren(
         toggle('Armor', tab === 'armor', () => { tab = 'armor'; refresh(); }),
+        toggle('Helmet skins', tab === 'skins', () => { tab = 'skins'; fitting = false; refresh(); }),
         toggle('Dyes', tab === 'dyes', () => { tab = 'dyes'; refresh(); }),
       );
       field.type = 'text';
       field.value = search[tab];
-      field.placeholder = tab === 'armor' ? 'Search armor…' : 'Search dyes…';
+      field.placeholder = { armor: 'Search armor…', skins: 'Search helmet skins…', dyes: 'Search dyes…' }[tab];
       field.setAttribute('aria-label', field.placeholder);
       kinds.hidden = tab === 'armor';
-      kinds.replaceChildren(
+      if (tab === 'skins') {
+        kinds.replaceChildren(
+          toggle('All', !fitting, () => { fitting = false; refresh(); }),
+          toggle('For my helmet', fitting, () => { fitting = true; refresh(); }),
+          btn('No skin', () => change((slots) => { slots[0].skin = ''; })),
+        );
+      } else kinds.replaceChildren(
         ...[['all', 'All'], ['static', 'One color'], ['animated', 'Animated']].map(([key, name]) => toggle(name, kind === key, () => { kind = key; refresh(); })),
         btn('No dye', () => paint('')),
       );
       // The same list keeps its place after a click.
-      const list = [tab, kind, tab === 'armor' ? selected : '', search[tab]].join('|');
+      const list = [tab, kind, fitting, tab === 'armor' ? selected : '', search[tab]].join('|');
       const top = list === shown ? grid.scrollTop : 0;
       shown = list;
       choices(count, grid);
@@ -300,7 +328,7 @@
     const head = el('header', 'hero');
     add(head, 'div', 'eyebrow', 'Cosmetics');
     add(head, 'h1', '', 'Dye Planner');
-    add(head, 'p', 'small', `All ${pieces.size} armor pieces and ${dyes.size} dyes of the game. Pick armor, then a dye for one piece or all of them.`);
+    add(head, 'p', 'small', `All ${pieces.size} armor pieces, ${skinById.size} helmet skins and ${dyes.size} dyes of the game. Pick armor, then a helmet skin and a dye for one piece or all of them.`);
     const layout = el('div', 'dp-layout');
     const left = wornCard();
     const right = chooser();
