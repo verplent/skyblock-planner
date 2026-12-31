@@ -102,6 +102,19 @@ pub fn save_memory(app: &AppHandle, on: bool) {
 #[cfg(not(windows))]
 pub fn save_memory(_: &AppHandle, _: bool) {}
 
+/// Whether the planner is the window in front, or None while no window is.
+#[cfg(windows)]
+pub fn in_front(app: &AppHandle) -> Option<bool> {
+    let front = unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() };
+    let own = planner(app)?.hwnd().ok()?;
+    (!front.0.is_null()).then_some(front.0 == own.0)
+}
+
+#[cfg(not(windows))]
+pub fn in_front(_: &AppHandle) -> Option<bool> {
+    None
+}
+
 /// WebView2 goes on drawing a minimized window unless it is told that nobody sees it. The page keeps running.
 #[cfg(windows)]
 pub fn draw_if_visible(app: &AppHandle) {

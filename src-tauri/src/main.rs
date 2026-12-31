@@ -102,7 +102,7 @@ fn main() {
                 (window::LABEL, WindowEvent::Destroyed) => app.exit(0),
                 (window::LABEL, WindowEvent::Focused(focused)) => {
                     window::save_memory(app, !focused);
-                    timer::set_away(app, !focused);
+                    timer::focus_changed(app, focused);
                 }
                 (window::LABEL, WindowEvent::Resized(_)) => {
                     window::draw_if_visible(app);

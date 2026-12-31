@@ -1,7 +1,10 @@
 // The timer overlay: a small window that stays on top of the game. src/js/timer.js runs the timer itself.
 use crate::{window, Folder};
 use serde_json::json;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::{
+    sync::atomic::{AtomicBool, Ordering},
+    time::Duration,
+};
 use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, State};
 
 pub const LABEL: &str = "timer";
@@ -97,7 +100,26 @@ pub async fn timer_toggle(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-pub fn set_away(app: &AppHandle, away: bool) {
+/// The focus also moves between the window and the page in it, and not always in the same order. So on Windows this
+/// waits until that is over, and then looks at which window really is in front.
+pub fn focus_changed(app: &AppHandle, focused: bool) {
+    if !cfg!(windows) {
+        return set_away(app, !focused);
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        for _ in 0..5 {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            // For a moment, no window at all can be in front.
+            if let Some(front) = window::in_front(&app) {
+                return set_away(&app, !front);
+            }
+        }
+        set_away(&app, true);
+    });
+}
+
+fn set_away(app: &AppHandle, away: bool) {
     if app.state::<Timer>().away.swap(away, Ordering::Relaxed) != away {
         prioritize(app);
         report_away(app);
