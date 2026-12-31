@@ -32,6 +32,7 @@ async function withoutPlaywright(app) {
 }
 
 test('the planner rests behind a game and while it is minimized', async ({}, info) => {
+  test.setTimeout(240_000);
   const app = await launch(info.outputPath('profile'));
   const run = await withoutPlaywright(app);
   await expect.poll(() => run(() => document.readyState === 'complete' && Boolean(window.plannerRest))).toBe(true);
@@ -59,18 +60,24 @@ test('the planner rests behind a game and while it is minimized', async ({}, inf
   await expect.poll(() => run(() => document.querySelector('#sidebar img[src$=".gif"]').naturalWidth)).toBeGreaterThan(0);
   expect(await moves()).toBe(true);
 
-  const game = await showForm({ focus: true });
-  await expect.poll(resting).toBe(true);
-  expect(await moves()).toBe(false);
-  expect(await animated()).toBe(0);
-  await expect.poll(() => native('priorities', app.pid)).toEqual(['BelowNormal']);
-  game.kill();
+  // More than once, because the order in which Windows moves the focus is not always the same.
+  for (let i = 0; i < 3; i++) {
+    const game = await showForm({ focus: true });
+    await expect.poll(resting).toBe(true);
+    expect(await moves()).toBe(false);
+    expect(await animated()).toBe(0);
+    await expect.poll(() => native('priorities', app.pid), { timeout: 15_000 }).toEqual(['BelowNormal']);
+    game.kill();
 
-  expect(native('focus', title)).toBe(true);
-  await expect.poll(resting).toBe(false);
-  expect(await moves()).toBe(true);
-  expect(await animated()).toBe(1);
-  await expect.poll(() => native('priorities', app.pid)).toEqual(['Normal']);
+    // Another window of the test machine can come to the front in between. The planner has to notice in any case.
+    await expect(async () => {
+      expect(native('focus', title)).toBe(true);
+      await expect.poll(resting).toBe(false);
+      expect(await moves()).toBe(true);
+      expect(await animated()).toBe(1);
+      expect(native('priorities', app.pid)).toEqual(['Normal']);
+    }).toPass({ timeout: 40_000 });
+  }
 
   await run(() => { plannerWindow.minimize(); });
   await expect.poll(() => run(() => document.hidden)).toBe(true);
