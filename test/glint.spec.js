@@ -15,7 +15,8 @@ test('the enchant glint stays inside its crafting slot', async ({}, info) => {
   await slot.scrollIntoViewIfNeeded();
   await page.waitForTimeout(500); // the page fades in
   // As behind another program, where js/rest.js doesn't move the glint by itself.
-  await page.evaluate(() => { document.hasFocus = () => false; dispatchEvent(new Event('blur')); });
+  await page.evaluate(() => __TAURI__.event.emit('window-focused', false));
+  await expect.poll(() => page.evaluate(() => plannerRest.on())).toBe(true);
 
   // Everything except the slots: it must look the same at every point of the animation.
   const at = (time, hideSlots) => page.evaluate(([time, hideSlots]) => {

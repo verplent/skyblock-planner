@@ -105,10 +105,10 @@ test('the Catacombs page lists the level every floor needs', async (t) => {
 test('nothing moves while the user is in another program', async (t) => {
   const app = await launch(t, path.join(work, 'rest'));
   await app.run(() => { page = 'recipe'; state.selected = "Divan's Drill"; render(); });
-  const focus = (on) => app.run((on) => {
-    document.hasFocus = () => on;
-    dispatchEvent(new Event(on ? 'focus' : 'blur'));
-  }, on);
+  const focus = async (on) => { // As window.rs tells it.
+    await app.run((on) => { __TAURI__.event.emit('window-focused', on); }, on);
+    await app.until((on) => plannerRest.on() === !on, on);
+  };
   const glint = () => app.run(() => document.getAnimations().find((one) => one.animationName === 'shine26')?.currentTime);
   const moves = async () => {
     const before = await glint();

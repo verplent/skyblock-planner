@@ -17,7 +17,9 @@ async function withoutPlaywright(app) {
   };
   return async (code, ...args) => {
     const expression = `(${code})(...${JSON.stringify(args)})`;
-    const result = await new Promise((done) => {
+    const result = await new Promise((done, failed) => {
+      if (socket.readyState !== WebSocket.OPEN) failed(new Error('The page is gone'));
+      setTimeout(() => failed(new Error(`No answer to ${code}`)), 4000);
       waiting.set(++calls, done);
       socket.send(JSON.stringify({ id: calls, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
     });
@@ -41,7 +43,7 @@ test('the planner rests behind a game and while it is minimized', async ({}, inf
   // The drill in the sidebar is an animated picture.
   const animated = () => run(() => document.querySelectorAll('#sidebar img[src$=".gif"]').length);
 
-  native('focus', title);
+  expect(native('focus', title)).toBe(true);
   await expect.poll(resting).toBe(false);
   await run(() => {
     page = 'recipe';
@@ -61,7 +63,7 @@ test('the planner rests behind a game and while it is minimized', async ({}, inf
   await expect.poll(() => native('priorities', app.pid)).toEqual(['BelowNormal']);
   game.kill();
 
-  native('focus', title);
+  expect(native('focus', title)).toBe(true);
   await expect.poll(resting).toBe(false);
   expect(await moves()).toBe(true);
   expect(await animated()).toBe(1);
@@ -69,7 +71,7 @@ test('the planner rests behind a game and while it is minimized', async ({}, inf
 
   await run(() => { plannerWindow.minimize(); });
   await expect.poll(() => run(() => document.hidden)).toBe(true);
-  native('focus', title);
+  expect(native('focus', title)).toBe(true);
   await expect.poll(() => run(() => document.hidden)).toBe(false);
   await expect.poll(resting).toBe(false);
 

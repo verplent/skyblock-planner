@@ -1,6 +1,6 @@
 // The planner's own window. It can always be see-through, but only the Glass theme makes use of that:
 // the other themes draw their own background and keep the title bar of Windows.
-use crate::{argument, pages, updater::Updater, Folder};
+use crate::{argument, pages, timer, updater::Updater, Folder};
 use serde_json::json;
 use tauri::{webview::NewWindowResponse, window::Color, AppHandle, Emitter, Manager, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
@@ -57,6 +57,7 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
             if load.event() == tauri::webview::PageLoadEvent::Finished {
                 let _ = window.show();
                 report(window.app_handle());
+                timer::report_away(window.app_handle());
             }
         })
         .build()?;

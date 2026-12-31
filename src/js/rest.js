@@ -7,6 +7,7 @@ window.plannerRest = (() => {
   const listeners = [];
   let resting = false;
   let timer = null;
+  let focused = null; // What the app says about its window. Missing in a browser and in the mod.
 
   function step() {
     // The timeline is the same for all of them, so equal animations stay together.
@@ -37,7 +38,7 @@ window.plannerRest = (() => {
 
   function update() {
     // The mod shows these pages inside the game, where a page never has the focus.
-    const next = document.hidden || (!window.plannerGame && !document.hasFocus());
+    const next = document.hidden || (!window.plannerGame && !(focused ?? document.hasFocus()));
     if (next === resting && (timer !== null) === !next) return;
     resting = next;
     root.toggleAttribute('data-resting', resting);
@@ -49,6 +50,7 @@ window.plannerRest = (() => {
   }
 
   document.addEventListener('load', ({ target }) => { if (resting && target.matches?.('img')) still(target); }, true);
+  window.plannerWindow?.onFocused((now) => { focused = now; update(); });
   addEventListener('focus', update);
   addEventListener('blur', update);
   document.addEventListener('visibilitychange', update);

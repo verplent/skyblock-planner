@@ -100,7 +100,13 @@ pub async fn timer_toggle(app: AppHandle) -> Result<(), String> {
 pub fn set_away(app: &AppHandle, away: bool) {
     if app.state::<Timer>().away.swap(away, Ordering::Relaxed) != away {
         prioritize(app);
+        report_away(app);
     }
+}
+
+/// For src/js/rest.js. The window can be in front without its page having the focus, so the page can't tell by itself.
+pub fn report_away(app: &AppHandle) {
+    let _ = app.emit_to(window::LABEL, "window-focused", !app.state::<Timer>().away.load(Ordering::Relaxed));
 }
 
 /// Windows favours the program in front, so the processes that draw the timer get a higher priority. Without the timer,

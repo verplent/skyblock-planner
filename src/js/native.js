@@ -30,6 +30,7 @@
     maximize: () => invoke('window_maximize'),
     close: () => invoke('window_close'),
     onMaximized: (listener) => on('window-maximized', listener),
+    onFocused: (listener) => on('window-focused', listener),
   };
 
   window.plannerTimer = {
