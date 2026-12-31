@@ -26,7 +26,7 @@ html[data-mp-theme=glass]{overflow:hidden}
 
 /* The bars also are the window's title bar. Their top edge stays free to resize the window. */
 [data-mp-theme=glass] .side{background:#0000001f;border-radius:var(--round) 0 0 var(--round)}
-[data-mp-theme=glass] .top{background:#0000001f;border-radius:0 var(--round) 0 0;backdrop-filter:none}
+[data-mp-theme=glass] .top{background:#0000001f;border-radius:0 var(--round) 0 0}
 [data-mp-theme=glass] .top:before{content:'';position:absolute;inset:5px 0 0;-webkit-app-region:drag}
 [data-mp-theme=glass] .side .brand{-webkit-app-region:drag}
 [data-mp-theme=glass] .top>*{position:relative;-webkit-app-region:no-drag}

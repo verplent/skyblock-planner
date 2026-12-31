@@ -13,7 +13,7 @@ body:before{background:var(--bg)}
 .page{min-width:0;display:flex;flex-direction:column}
 body main,body:has(#hotmView:not(.hidden)) main{flex:1;align-self:stretch;max-width:none;margin:0;padding:28px max(28px,calc((100% - 1320px)/2)) 32px;display:flex;flex-direction:column}
 main>*{width:100%}
-.top{position:sticky;top:0;height:var(--top-height);margin:0;padding:0 28px;gap:12px;flex-wrap:nowrap;border:0;border-bottom:1px solid var(--edge);border-radius:0;background:#141416f2;backdrop-filter:blur(14px);box-shadow:none;z-index:25}
+.top{position:sticky;top:0;height:var(--top-height);margin:0;padding:0 28px;gap:12px;flex-wrap:nowrap;border:0;border-bottom:1px solid var(--edge);border-radius:0;background:#141416;box-shadow:none;z-index:25}
 .icon-button,body .top .icon-button{display:grid;place-items:center;width:38px;height:38px;padding:0;border:1px solid var(--edge);border-radius:10px;background:var(--surface-2);color:var(--text);cursor:pointer;flex:none}
 .top svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .history{display:flex;gap:6px;flex:none}

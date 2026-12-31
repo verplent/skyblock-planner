@@ -5,7 +5,7 @@ const API = 'https://api.hypixel.net/v2/skyblock/';
 const SWEEP_EVERY = 10 * 60_000; // Cancelled auctions only show by their absence, so read the whole list again now and then.
 const SWEEP_UNSEEN = 60 * 60_000;
 const BAZAAR_UNSEEN = 60_000;
-const PARALLEL = 6;
+const PARALLEL = 6; // Pages at a time while someone waits for them, otherwise one after the other.
 const PET_TIERS = ['COMMON', 'UNCOMMON', 'RARE', 'EPIC', 'LEGENDARY', 'MYTHIC'];
 
 let live = false;
@@ -19,17 +19,120 @@ async function get(path) {
 
 // ---- Which item is it? Auctions only say so inside the packed item data (gzipped NBT). ----
 
-async function unpack(base64) {
-  const stream = new DecompressionStream('gzip');
-  const writer = stream.writable.getWriter();
-  writer.write(Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))).catch(() => {});
-  writer.close().catch(() => {});
-  return new Response(stream.readable).arrayBuffer();
+// Tens of thousands of small items: a stream of the browser for each one costs far more than this does.
+const table = (lengths) => { // Canonical Huffman codes: how many there are of each length, and their symbols in order.
+  const counts = new Uint16Array(16);
+  for (const length of lengths) counts[length]++;
+  counts[0] = 0;
+  const starts = new Uint16Array(16);
+  for (let i = 1; i < 16; i++) starts[i] = starts[i - 1] + counts[i - 1];
+  const symbols = new Uint16Array(lengths.length);
+  lengths.forEach((length, symbol) => { if (length) symbols[starts[length]++] = symbol; });
+  return { counts, symbols };
+};
+const FIXED = [
+  table(Array.from({ length: 288 }, (_, i) => (i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8))),
+  table(Array(30).fill(5)),
+];
+const LENGTHS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
+const LENGTH_BITS = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+const DISTANCES = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
+const DISTANCE_BITS = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+const ORDER = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+
+function gunzip(data) {
+  const flags = data[3];
+  let at = 10;
+  if (data[0] !== 31 || data[1] !== 139) throw new Error('Not gzip');
+  if (flags & 4) at += 2 + data[at] + data[at + 1] * 256;
+  for (const flag of [8, 16]) if (flags & flag) while (data[at++]);
+  if (flags & 2) at += 2;
+  const size = new DataView(data.buffer, data.byteOffset).getUint32(data.length - 4, true);
+  if (size > 1 << 24) throw new Error('Too large');
+  const out = new Uint8Array(size);
+  let to = 0;
+  let hold = 0;
+  let held = 0;
+  const bits = (count) => {
+    while (held < count) {
+      if (at >= data.length) throw new Error('Cut off');
+      hold |= data[at++] << held;
+      held += 8;
+    }
+    const value = hold & ((1 << count) - 1);
+    hold >>>= count;
+    held -= count;
+    return value;
+  };
+  const symbol = ({ counts, symbols }) => {
+    let code = 0;
+    let first = 0;
+    let index = 0;
+    for (let length = 1; length < 16; length++) {
+      code |= bits(1);
+      const count = counts[length];
+      if (code - count < first) return symbols[index + code - first];
+      index += count;
+      first = (first + count) << 1;
+      code <<= 1;
+    }
+    throw new Error('Unknown code');
+  };
+  for (let last = 0; !last; ) {
+    last = bits(1);
+    const type = bits(2);
+    if (type === 0) {
+      hold = held = 0;
+      const length = data[at] | (data[at + 1] << 8);
+      out.set(data.subarray(at + 4, at + 4 + length), to);
+      at += 4 + length;
+      to += length;
+      continue;
+    }
+    if (type === 3) throw new Error('Unknown block');
+    let [codes, distances] = FIXED;
+    if (type === 2) {
+      const [many, far, few] = [bits(5) + 257, bits(5) + 1, bits(4) + 4];
+      const lengths = Array(19).fill(0);
+      for (let i = 0; i < few; i++) lengths[ORDER[i]] = bits(3);
+      const small = table(lengths);
+      const all = [];
+      while (all.length < many + far) {
+        const next = symbol(small);
+        if (next < 16) all.push(next);
+        else {
+          const [value, times] = next === 16 ? [all.at(-1), 3 + bits(2)] : [0, next === 17 ? 3 + bits(3) : 11 + bits(7)];
+          for (let i = 0; i < times; i++) all.push(value);
+        }
+      }
+      codes = table(all.slice(0, many));
+      distances = table(all.slice(many));
+    }
+    for (let next; (next = symbol(codes)) !== 256; ) {
+      if (next < 256) {
+        out[to++] = next;
+        continue;
+      }
+      const length = LENGTHS[next - 257] + bits(LENGTH_BITS[next - 257]);
+      const far = symbol(distances);
+      const distance = DISTANCES[far] + bits(DISTANCE_BITS[far]);
+      for (let i = 0; i < length; i++, to++) out[to] = out[to - distance];
+    }
+  }
+  if (to !== size) throw new Error('Wrong size');
+  return out.buffer;
 }
 
+function unpack(base64) {
+  const text = atob(base64);
+  const data = new Uint8Array(text.length);
+  for (let i = 0; i < data.length; i++) data[i] = text.charCodeAt(i);
+  return gunzip(data);
+}
+
+const utf8 = new TextDecoder();
 function readNbt(buffer) {
   const view = new DataView(buffer);
-  const utf8 = new TextDecoder();
   let at = 0;
   const skip = (size) => { at += size; return at - size; };
   const text = () => {
@@ -89,9 +192,9 @@ function libraryId(attributes) {
 }
 
 // Stacks are sold as one, so prices are divided down to a single item.
-async function identify(base64) {
+function identify(base64) {
   try {
-    const [item] = readNbt(await unpack(base64)).i;
+    const [item] = readNbt(unpack(base64)).i;
     return { id: libraryId(item.tag.ExtraAttributes), count: Math.max(1, item.Count) };
   } catch {
     return { id: null, count: 1 }; // One unreadable item must not stop the rest.
@@ -117,14 +220,14 @@ const auctions = new Map(); // every running "Buy It Now" auction: uuid -> { id,
 let auctionsAt = 0;
 let sweptAt = 0;
 
-async function addPage({ auctions: list }, seen) {
-  await Promise.all(list.map(async (auction) => {
-    if (!auction.bin) return;
+function addPage({ auctions: list }, seen) {
+  for (const auction of list) {
+    if (!auction.bin) continue;
     seen?.add(auction.uuid);
-    if (auctions.has(auction.uuid)) return;
-    const { id, count } = await identify(auction.item_bytes);
+    if (auctions.has(auction.uuid)) continue;
+    const { id, count } = identify(auction.item_bytes);
     auctions.set(auction.uuid, { id, price: auction.starting_bid / count, end: auction.end });
-  }));
+  }
 }
 
 async function sweep(first) {
@@ -135,11 +238,11 @@ async function sweep(first) {
     done++;
     if (!sweptAt) postMessage({ type: 'loading', part: done / first.totalPages });
   };
-  await addPage(first, seen);
+  addPage(first, seen);
   progress();
-  await Promise.all(Array.from({ length: PARALLEL }, async () => {
+  await Promise.all(Array.from({ length: live ? PARALLEL : 1 }, async () => {
     while (next < first.totalPages) {
-      await addPage(await get(`auctions?page=${next++}`), seen);
+      addPage(await get(`auctions?page=${next++}`), seen);
       progress();
     }
   }));
@@ -157,7 +260,7 @@ async function updateAuctions() {
   } else {
     // The list starts with the latest changes, so read on only until it reaches what is known already.
     for (let number = 0; ; ) {
-      await addPage(page);
+      addPage(page);
       if (page.auctions.some((auction) => auction.last_updated < auctionsAt) || ++number >= totalPages) break;
       page = await get(`auctions?page=${number}`);
     }
@@ -192,10 +295,10 @@ async function updateSales() {
   if (lastUpdated === salesAt) return lastUpdated;
   if (lastUpdated - salesAt > 90_000) sweptAt = 0; // Missed a minute, so some sold auctions may still be in the list.
   salesAt = lastUpdated;
-  const sales = await Promise.all(ended.map(async (auction) => {
-    const { id, count } = await identify(auction.item_bytes);
+  const sales = ended.map((auction) => {
+    const { id, count } = identify(auction.item_bytes);
     return [id, auction.price / count, auction.timestamp];
-  }));
+  });
   let removed = false;
   for (const { auction_id: uuid } of ended) removed = auctions.delete(uuid) || removed;
   postMessage({ type: 'sales', sales: sales.filter(([id]) => id) });

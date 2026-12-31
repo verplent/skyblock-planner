@@ -5,6 +5,8 @@ use crate::Folder;
 use serde_json::{json, Map, Value};
 use std::{
     fs,
+    path::PathBuf,
+    sync::Mutex,
     time::{SystemTime, UNIX_EPOCH},
 };
 use tauri::State;
@@ -33,6 +35,21 @@ pub fn write(folder: &Folder, data: Map<String, Value>, by: &str) -> Result<u64,
     Ok(changed)
 }
 
+/// The number of the save in the file. The page asks every few seconds, and the file can hold a whole background picture,
+/// so it is only read again when it is another one.
+fn last_change(folder: &Folder) -> u64 {
+    static LAST: Mutex<Option<(PathBuf, SystemTime, u64, u64)>> = Mutex::new(None);
+    let file = folder.file(FILE);
+    let Ok((time, size)) = fs::metadata(&file).and_then(|about| Ok((about.modified()?, about.len()))) else { return 0 };
+    let mut last = LAST.lock().unwrap();
+    if let Some((_, _, _, changed)) = last.as_ref().filter(|(path, at, length, _)| (path, at, length) == (&file, &time, &size)) {
+        return *changed;
+    }
+    let changed = read(folder)["changed"].as_u64().unwrap_or(0);
+    *last = Some((file, time, size, changed));
+    changed
+}
+
 /// Fails with "newer" if the file is not the save anymore that the page has merged its own changes with.
 fn write_after(folder: &Folder, data: Map<String, Value>, after: Option<u64>) -> Result<u64, String> {
     if after.is_some_and(|after| read(folder)["changed"] != json!(after)) {
@@ -43,7 +60,7 @@ fn write_after(folder: &Folder, data: Map<String, Value>, after: Option<u64>) ->
 
 #[tauri::command]
 pub fn shared_changed(folder: State<Folder>) -> u64 {
-    read(&folder)["changed"].as_u64().unwrap_or(0)
+    last_change(&folder)
 }
 
 #[tauri::command]
@@ -65,8 +82,11 @@ mod tests {
         let folder = Folder(std::env::temp_dir().join(format!("planner-shared-{}", std::process::id())));
         fs::create_dir_all(&folder.0).unwrap();
         assert_eq!(read(&folder), json!({ "changed": 0, "data": null }));
+        assert_eq!(last_change(&folder), 0);
         let first = write(&folder, json!({ "verplent-item-sales": "{}" }).as_object().unwrap().clone(), "app").unwrap();
+        assert_eq!(last_change(&folder), first);
         let second = write(&folder, json!({ "verplent-mining-planner-v2": "{\"pins\":[]}" }).as_object().unwrap().clone(), "app").unwrap();
+        assert_eq!(last_change(&folder), second);
         assert!(second > first);
         let saved = read(&folder);
         assert_eq!(saved["changed"], json!(second));

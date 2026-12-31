@@ -124,24 +124,28 @@
     canvas.setAttribute('aria-label', 'Preview of the armor. Drag to turn it.');
     add(root, 'span', 'dp-hint', 'Drag to turn');
     let last = '';
+    let time = Date.now();
     const frame = () => {
       if (!canvas.isConnected) return;
-      requestAnimationFrame(frame);
+      // Smooth while it is being turned. Otherwise it only has to keep up with the colors of an animated dye.
+      if (drag) requestAnimationFrame(frame);
+      else setTimeout(frame, COLOR_MS);
       const box = root.getBoundingClientRect();
       if (!box.width) return;
       // At least two pixels per point, so that edges are smooth. The size of the window can change at any time.
       const scale = Math.max(2, Math.min(3, window.devicePixelRatio || 1));
       const [width, height] = [Math.round(box.width * scale), Math.round(box.height * scale)];
-      const parts = outfit().map((one, slot) => look(one, slot, Date.now()));
+      if (!plannerRest.on()) time = Date.now(); // The colors stand still while nobody plays with them.
+      const parts = outfit().map((one, slot) => look(one, slot, time));
       const key = JSON.stringify([parts, yaw, pitch, width, height]);
       if (key === last) return; // Nothing moved.
       last = key;
       if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
       dyeModel.draw(canvas, parts, { yaw, pitch });
     };
+    let drag = null;
     dyeModel.ready.then(() => requestAnimationFrame(frame));
 
-    let drag = null;
     root.onpointerdown = (event) => { drag = { x: event.clientX, y: event.clientY, yaw, pitch }; root.setPointerCapture(event.pointerId); };
     root.onpointermove = (event) => {
       if (!drag) return;

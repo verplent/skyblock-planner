@@ -1,4 +1,4 @@
-# Prints one JSON value. native.ps1 clipboard | window <title> | move <title> x y width height | pixel x y | priorities <pid>
+# Prints one JSON value. native.ps1 clipboard | window <title> | focus <title> | move <title> x y width height | pixel x y | priorities <pid>
 $command = $args[0]
 $rest = @($args | Select-Object -Skip 1)
 Add-Type -AssemblyName System.Windows.Forms
@@ -15,6 +15,9 @@ public static class Win {
   [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr window, ref Rect leftTop);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int how);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, IntPtr extra);
   [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr window, int index);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
 }
@@ -48,6 +51,15 @@ $result = switch ($command) {
       page = @($corner.Left, $corner.Top, $inside.Right, $inside.Bottom)
       workArea = @($area.X, $area.Y, $area.Width, $area.Height)
     }
+  }
+  'focus' {
+    $window = Find $rest[0]
+    if ([Win]::IsIconic($window)) { [void][Win]::ShowWindow($window, 9) }
+    # Windows only lets a program that was just used bring a window to the front. A press of Alt counts.
+    [Win]::keybd_event(0x12, 0, 0, [IntPtr]::Zero)
+    [void][Win]::SetForegroundWindow($window)
+    [Win]::keybd_event(0x12, 0, 2, [IntPtr]::Zero)
+    $true
   }
   'move' {
     $x, $y, $width, $height = $rest[1..4]

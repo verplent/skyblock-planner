@@ -101,6 +101,26 @@ pub fn save_memory(app: &AppHandle, on: bool) {
 #[cfg(not(windows))]
 pub fn save_memory(_: &AppHandle, _: bool) {}
 
+/// WebView2 goes on drawing a minimized window unless it is told that nobody sees it. The page keeps running.
+#[cfg(windows)]
+pub fn draw_if_visible(app: &AppHandle) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static HIDDEN: AtomicBool = AtomicBool::new(false);
+    let Some(window) = planner(app) else { return };
+    let hidden = window.is_minimized().unwrap_or(false);
+    if HIDDEN.swap(hidden, Ordering::Relaxed) == hidden {
+        return;
+    }
+    let _ = window.with_webview(move |webview| {
+        if let Err(error) = unsafe { webview.controller().SetIsVisible(!hidden) } {
+            eprintln!("Drawing not changed: {error}");
+        }
+    });
+}
+
+#[cfg(not(windows))]
+pub fn draw_if_visible(_: &AppHandle) {}
+
 #[tauri::command]
 pub fn window_glass(app: AppHandle, window: WebviewWindow, on: bool) {
     if window.label() != LABEL || window.is_decorated().is_ok_and(|decorated| decorated != on) {

@@ -41,7 +41,7 @@ html[data-mp-theme="burgundy"] .hero::after{background:#580823}
 .grid26{display:grid;grid-template-columns:repeat(3,60px);margin-top:8px}.bench26 .slot26{position:relative;justify-content:center;padding:0;width:60px;height:60px;border-radius:0;background:#898989;border:3px solid;border-color:#393939 #eee #eee #393939;box-shadow:none}
 .bench26 button.slot26:hover{background:#b4b4b4;transform:none}.bench26 .output26{width:76px;height:76px}
 .art26{position:relative;width:38px;height:38px;flex:none;justify-content:center}.art26 img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}.slot26 .art26{width:44px;height:44px}.output26 .art26{width:54px;height:54px}
-.spark26:after{content:'';position:absolute;inset:0;mask:var(--art) center/contain no-repeat;background:repeating-linear-gradient(123deg,#8115e530 0%,#bd66ff8a 10%,#f9d5ffd9 13%,#8f34ff40 17%,#642ce644 32%);background-size:300% 300%;animation:shine26 3.8s linear infinite;mix-blend-mode:screen;pointer-events:none}
+.spark26:after{content:'';position:absolute;inset:0;mask:var(--art) center/contain no-repeat;background:repeating-linear-gradient(123deg,#8115e530 0%,#bd66ff8a 10%,#f9d5ffd9 13%,#8f34ff40 17%,#642ce644 32%);background-size:300% 300%;animation:shine26 3.8s linear infinite paused;mix-blend-mode:screen;pointer-events:none}
 @keyframes shine26{to{background-position:100% 100%}}@media(prefers-reduced-motion:reduce){.spark26:after{animation:none}}
 .slot26 strong{position:absolute;right:2px;bottom:0;color:white;font:900 19px monospace;text-shadow:2px 2px #202020,-1px -1px #333}
 .arrow26{width:39px;height:30px;background:#888;clip-path:polygon(0 33%,60% 33%,60% 0,100% 50%,60% 100%,60% 67%,0 67%)}
